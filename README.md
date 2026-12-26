@@ -88,7 +88,7 @@ Er zeigt dir in etwa 10 bis 15 Sekunden, wie gut dein Internet gerade ist. Auf b
 <p>
 <img src="Bilder/mac-netzwerktest.png" width="300" alt="Ergebnis auf dem Mac: Sehr gut">
 &nbsp;&nbsp;
-<img src="Bilder/windows-netzwerktest.png" width="324" alt="Ergebnis unter Windows: Sehr gut">
+<img src="Bilder/windows-netzwerktest.png" width="300" alt="Ergebnis unter Windows: Sehr gut">
 </p>
 
 ### Was das Ergebnis bedeutet
