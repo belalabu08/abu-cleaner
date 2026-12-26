@@ -1,0 +1,27 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Windows-Aufrufe stehen hinter OperatingSystem.IsWindows() oder laufen nur dort. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <NeutralLanguage>de</NeutralLanguage>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <Version>1.1.0</Version>
+    <Product>Abu Cleaner</Product>
+    <Company>Abu Cleaner</Company>
+    <Copyright></Copyright>
+    <!-- Keine Ordnernamen dieses Rechners im fertigen Programm. -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/abu/</PathMap>
+    <DebugType>none</DebugType>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Zwischenergebnisse landen außerhalb des Projekts, wenn das Bauskript es vorgibt. -->
+    <BaseIntermediateOutputPath Condition="'$(ABU_BUILD)' != ''">$(ABU_BUILD)/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath Condition="'$(ABU_BUILD)' != ''">$(ABU_BUILD)/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,651 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+// Kleiner Testlauf ohne Testframework, damit die Command Line Tools genügen.
+// Alle Dateien entstehen in einem eigenen temporären Ordner.
+
+nonisolated(unsafe) var failures = 0
+nonisolated(unsafe) var passed = 0
+
+func expect(_ condition: Bool, _ what: String, line: Int = #line) {
+    if condition { passed += 1 } else { failures += 1; print("  ✗ Zeile \(line): \(what)") }
+}
+func refuses(_ refusal: Refusal, _ what: String, line: Int = #line, _ body: () throws -> Void) {
+    do { try body(); expect(false, "\(what): wurde erlaubt", line: line) }
+    catch { expect(error as? Refusal == refusal, "\(what): \(error)", line: line) }
+}
+func section(_ title: String, _ body: (Sandbox) throws -> Void) {
+    print("• \(title)")
+    let box = Sandbox()
+    defer { box.cleanUp() }
+    do { try body(box) } catch { failures += 1; print("  ✗ Unerwarteter Fehler: \(error)") }
+}
+
+struct Sandbox {
+    let root: URL
+    let places: Places
+    var home: URL { places.home }
+    var policy: SafetyPolicy { SafetyPolicy(places: places, ownBundlePath: nil) }
+    var history: HistoryStore { HistoryStore(places: places) }
+    var service: RemovalService { RemovalService(policy: policy, trasher: FolderTrasher(folder: places.trash), history: history) }
+
+    init() {
+        let base = FileManager.default.temporaryDirectory.appending(path: "abucleaner-test-\(UUID().uuidString)")
+        try! FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        root = URL(filePath: canonicalPath(base.path)!)
+        places = .demo(at: root)
+        for folder in ["Temp", "Home/Documents", "Home/Downloads", "Home/Library/Caches", "Home/Library/Logs", "Applications"] {
+            try! FileManager.default.createDirectory(at: root.appending(path: folder), withIntermediateDirectories: true)
+        }
+    }
+    func cleanUp() { try? FileManager.default.removeItem(at: root) }
+
+    @discardableResult
+    func file(_ path: String, _ content: Data = Data("x".utf8), ageInDays: Double = 0) -> URL {
+        let url = root.appending(path: path)
+        try! FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! content.write(to: url)
+        if ageInDays > 0 {
+            try! FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-ageInDays * 86_400)], ofItemAtPath: url.path)
+        }
+        return url
+    }
+    @discardableResult
+    func app(_ name: String, _ id: String, in folder: String = "Applications") -> URL {
+        let plist = try! PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id, "CFBundleShortVersionString": "1.0"], format: .xml, options: 0)
+        file("\(folder)/\(name).app/Contents/Info.plist", plist)
+        return root.appending(path: "\(folder)/\(name).app")
+    }
+    func item(_ url: URL, _ scope: RemovalScope, twin: URL? = nil) -> RemovalItem {
+        RemovalItem(url: url, title: url.lastPathComponent, bytes: 1, scope: scope, stamp: FileStamp(url: url)!, twin: twin)
+    }
+}
+
+func exists(_ url: URL) -> Bool { FileStamp(url: url) != nil }
+func bytes(_ count: Int, seed: UInt8) -> Data { Data((0..<count).map { UInt8(truncatingIfNeeded: ($0 &* 31) ^ ($0 >> 8)) ^ seed }) }
+
+section("Sicherheitsregeln: persönliche Dateien") { box in
+    let p = box.policy
+    let ok = box.file("Home/Documents/Film.mov")
+    try p.check(ok, scope: .personalFile)
+    refuses(.protectedLocation, "Ordner Dokumente") { try p.check(box.home.appending(path: "Documents"), scope: .personalFile) }
+    refuses(.protectedLocation, "Schlüssel") { try p.check(box.file("Home/.ssh/id_ed25519"), scope: .personalFile) }
+    refuses(.protectedLocation, "Library") { try p.check(box.file("Home/Library/Keychains/login.db"), scope: .personalFile) }
+    refuses(.insidePackage, "Mediathek") { try p.check(box.file("Home/Pictures/Fotos.photoslibrary/originals/a.jpg"), scope: .personalFile) }
+    refuses(.outsideAllowedArea, "Systemdatei") { try p.check(URL(filePath: "/etc/hosts"), scope: .personalFile) }
+    refuses(.outsideAllowedArea, "Ausbruch mit ..") { try p.check(box.home.appending(path: "Documents/../../../../../../../../../../etc/hosts"), scope: .personalFile) }
+    refuses(.missing, "Fehlende Datei") { try p.check(box.home.appending(path: "Documents/nix"), scope: .personalFile) }
+    refuses(.protectedLocation, "Library durchsuchen") { try p.checkSearchFolder(box.places.library) }
+    refuses(.outsideAllowedArea, "System durchsuchen") { try p.checkSearchFolder(URL(filePath: "/System")) }
+    refuses(.outsideAllowedArea, "Wurzel durchsuchen") { try p.checkSearchFolder(URL(filePath: "/")) }
+}
+
+section("Sicherheitsregeln: symbolische Links") { box in
+    let secret = box.file("Home/Library/Keychains/login.db")
+    let link = box.home.appending(path: "Documents/Verweis")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: secret)
+    refuses(.symlink, "Link als Datei") { try box.policy.check(link, scope: .personalFile) }
+    let folderLink = box.home.appending(path: "Documents/Ordner")
+    try FileManager.default.createSymbolicLink(at: folderLink, withDestinationURL: secret.deletingLastPathComponent())
+    refuses(.protectedLocation, "Datei hinter Ordner-Link") { try box.policy.check(folderLink.appending(path: "login.db"), scope: .personalFile) }
+    let cacheLink = box.home.appending(path: "Library/Caches/com.beispiel.app")
+    try FileManager.default.createSymbolicLink(at: cacheLink, withDestinationURL: box.home.appending(path: "Documents"))
+    refuses(.symlink, "Cache-Link auf Dokumente") { try box.policy.check(cacheLink, scope: .cleanup) }
+}
+
+section("Sicherheitsregeln: Aufräumen, Apps, Reste") { box in
+    let p = box.policy
+    try p.check(box.file("Home/Library/Caches/com.beispiel.app/a").deletingLastPathComponent(), scope: .cleanup)
+    refuses(.appleItem, "Apple-Cache") { try p.check(box.file("Home/Library/Caches/com.apple.Safari/a").deletingLastPathComponent(), scope: .cleanup) }
+    refuses(.outsideAllowedArea, "Caches selbst") { try p.check(box.home.appending(path: "Library/Caches"), scope: .cleanup) }
+    refuses(.outsideAllowedArea, "Dokument als Cache") { try p.check(box.file("Home/Documents/a.dmg"), scope: .cleanup) }
+    refuses(.outsideAllowedArea, "Foto in Downloads") { try p.check(box.file("Home/Downloads/a.jpg"), scope: .cleanup) }
+    refuses(.outsideAllowedArea, "Benutzerordner") { try p.check(box.home, scope: .cleanup) }
+
+    try p.check(box.app("Notizblock", "de.beispiel.notiz"), scope: .app)
+    refuses(.appleItem, "Apple-App") { try p.check(box.app("Pages", "com.apple.iWork.Pages"), scope: .app) }
+    refuses(.outsideAllowedArea, "App im Benutzerordner") { try p.check(box.app("Fremd", "de.x.y", in: "Home/Documents"), scope: .app) }
+    refuses(.outsideAllowedArea, "App in App") { try p.check(box.app("Helfer", "de.x.h", in: "Applications/Notizblock.app"), scope: .app) }
+    let own = box.app("Abu Cleaner", "app.abucleaner.mac")
+    refuses(.ownApp, "Eigene App") { try SafetyPolicy(places: box.places, ownBundlePath: own.path).check(own, scope: .app) }
+
+    try p.check(box.file("Home/Library/Preferences/de.beispiel.notiz.plist"), scope: .leftover)
+    refuses(.outsideAllowedArea, "Keychains") { try p.check(box.file("Home/Library/Keychains/x.db"), scope: .leftover) }
+    refuses(.protectedLocation, "ByHost-Ordner") {
+        try p.check(box.file("Home/Library/Preferences/ByHost/x").deletingLastPathComponent(), scope: .leftover)
+    }
+    refuses(.outsideAllowedArea, "Tief verschachtelt") { try p.check(box.file("Home/Library/Application Support/Notiz/tief/x"), scope: .leftover) }
+}
+
+section("Entfernen, Verlauf und Zurücklegen") { box in
+    let service = box.service
+    let url = box.file("Home/Documents/Bericht.pdf", Data("Inhalt".utf8))
+    let report = service.remove([box.item(url, .personalFile)])
+    expect(report.removed.count == 1 && report.failed.isEmpty, "Entfernen klappt")
+    expect(!exists(url) && exists(URL(filePath: report.removed[0].trashPath)), "Liegt im Papierkorb")
+    expect(HistoryStore(places: box.places).entries.count == 1, "Verlauf ist gespeichert")
+    box.file("Home/Documents/Bericht.pdf", Data("Neu".utf8))
+    do { try service.restore(report.removed[0]); expect(false, "Überschreibt nichts") }
+    catch { expect(error as? RestoreProblem == .occupied, "Meldet belegten Ort") }
+    expect(try Data(contentsOf: url) == Data("Neu".utf8), "Neue Datei unverändert")
+    try FileManager.default.removeItem(at: url)
+    try service.restore(report.removed[0])
+    expect(try Data(contentsOf: url) == Data("Inhalt".utf8), "Zurückgelegt")
+    expect(HistoryStore(places: box.places).entries[0].restoredAt != nil, "Als zurückgelegt vermerkt")
+}
+
+section("Geänderte Dateien bleiben liegen") { box in
+    let url = box.file("Home/Documents/Entwurf.txt")
+    let item = box.item(url, .personalFile)
+    try Data("inzwischen weitergeschrieben".utf8).write(to: url)
+    let report = box.service.remove([item])
+    expect(report.removed.isEmpty && report.failed.count == 1 && exists(url), "Nicht entfernt")
+    expect(report.failed.first?.message == Refusal.changed.localizedDescription, "Grund genannt")
+}
+
+section("Beschädigter Verlauf geht nicht verloren") { box in
+    box.file("Home/Library/Application Support/Abu Cleaner/verlauf.json", Data("kaputt".utf8))
+    expect(box.history.entries.isEmpty, "Startet leer")
+    expect(directChildren(of: box.places.support).contains { $0.lastPathComponent.contains("beschaedigt") }, "Alte Datei aufgehoben")
+}
+
+section("Aufräum-Suche") { box in
+    let big = bytes(1_200_000, seed: 1)
+    box.file("Home/Library/Caches/com.beispiel.musik/daten", big)
+    box.file("Home/Library/Caches/com.beispiel.offen/daten", big)
+    box.file("Home/Library/Caches/com.apple.Safari/daten", big)
+    box.file("Home/Library/Caches/UnbekannterDienst/daten", big)
+    box.file("Home/Library/Caches/com.beispiel.klein/daten", Data(count: 10))
+    box.file("Home/Downloads/Alt.dmg", big, ageInDays: 40)
+    box.file("Home/Downloads/Neu.dmg", big, ageInDays: 2)
+    box.file("Home/Downloads/Foto.jpg", big, ageInDays: 400)
+    box.file("Home/Downloads/Rest.crdownload", big, ageInDays: 20)
+    let items = try CleanupScanner(places: box.places).scan(running: [RunningApp(bundleID: "com.beispiel.offen", name: "Offen")], meter: ScanMeter())
+    let names = Set(items.map { $0.url.lastPathComponent })
+    expect(names == ["com.beispiel.musik", "com.beispiel.offen", "Alt.dmg", "Rest.crdownload"], "Nur Erwartetes: \(names)")
+    expect(items.first { $0.title == "com.beispiel.offen" }?.inUseBy == "Offen", "Laufende App erkannt")
+    expect(items.filter(\.recommended).map(\.title) == ["com.beispiel.musik"], "Nur Unbedenkliches empfohlen")
+}
+
+section("Speicherkarte") { box in
+    let video = box.file("Home/Movies/Urlaub/Strand.mov", bytes(60_000_000, seed: 2))
+    box.file("Home/Documents/Text.pdf", bytes(3_000_000, seed: 1))
+    box.file("Home/Library/Caches/gross", bytes(4_000_000, seed: 3))
+    box.file("Home/.versteckt/gross.mov", bytes(3_000_000, seed: 4))
+    box.file("Home/Pictures/Fotos.photoslibrary/originals/bild.jpg", bytes(5_000_000, seed: 5))
+    box.file("Home/Library/Mail/geheim", bytes(2_000_000, seed: 6))
+    let mapper = StorageMapper(places: box.places)
+    let map = try mapper.scan(root: box.home, fullAccess: true, meter: ScanMeter())
+    let measured = Walker.measure(box.home)
+    expect(map.root.bytes == measured.bytes && map.root.files == measured.files, "Summe stimmt: \(map.root.bytes) / \(measured.bytes)")
+    expect(map.root.children.first?.url.lastPathComponent == "Movies", "Größter Ordner zuerst")
+    expect(map.root.children.first?.children.first?.url.lastPathComponent == "Urlaub", "Unterordner erhalten")
+    let library = map.root.children.first { $0.url.lastPathComponent == "Pictures" }?.children.first
+    expect(library?.isPackage == true && library?.children.isEmpty == true, "Mediathek ist ein Objekt")
+    expect(map.largeFiles.map(\.url) == [video], "Große persönliche Datei")
+    func total(_ kind: FileKind) -> Int64 { map.kinds.first { $0.kind == kind }?.bytes ?? 0 }
+    expect(total(.video) >= 60_000_000 && total(.video) < 61_000_000, "Versteckte Ordner zählen nicht als Videos")
+    expect(total(.photo) >= 5_000_000, "Mediathek zählt als Fotos")
+    expect(total(.other) == 0, "App-Daten zählen nicht zu den Dateitypen")
+    expect(map.usage(of: .media, in: box.places) >= 60_000_000, "Kategorie aus der Karte")
+    let limited = try mapper.scan(root: box.home, fullAccess: false, meter: ScanMeter())
+    expect(limited.skippedProtected && limited.root.bytes < map.root.bytes, "Ohne Vollzugriff wird Geschütztes übersprungen")
+    expect(mapper.files(directlyIn: box.home.appending(path: "Documents")).count == 1, "Dateien eines Ordners")
+    refuses(.protectedLocation, "Library als Ziel") { _ = try mapper.scan(root: box.places.library, fullAccess: true, meter: ScanMeter()) }
+}
+
+/// Zeichnet eine zufällige, aber wiederholbare Szene.
+func picture(seed: UInt64, width: Int = 1200, height: Int = 800, tint: CGFloat = 0, shift: CGFloat = 0, quality: Double = 0.9) -> Data {
+    var state = seed &* 0x9E37_79B9_7F4A_7C15 | 1
+    func random() -> CGFloat { state ^= state << 13; state ^= state >> 7; state ^= state << 17; return CGFloat(state % 1000) / 1000 }
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    context.scaleBy(x: CGFloat(width) / 1200, y: CGFloat(height) / 800)
+    context.setFillColor(CGColor(srgbRed: random(), green: random(), blue: random(), alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: 1200, height: 800))
+    for _ in 0..<26 {
+        context.setFillColor(CGColor(srgbRed: min(1, random() + tint), green: random(), blue: random(), alpha: 1))
+        let box = CGRect(x: random() * 1100 - 50 + shift, y: random() * 700 - 50, width: 60 + random() * 330, height: 60 + random() * 330)
+        random() > 0.5 ? context.fillEllipse(in: box) : context.fill(box)
+    }
+    let data = NSMutableData()
+    let target = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil)!
+    CGImageDestinationAddImage(target, context.makeImage()!, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+    CGImageDestinationFinalize(target)
+    return data as Data
+}
+
+section("Ähnliche Fotos") { box in
+    let original = box.file("Home/Pictures/See.jpg", picture(seed: 11))
+    box.file("Home/Pictures/See klein.jpg", picture(seed: 11, width: 900, height: 600, quality: 0.8))
+    box.file("Home/Pictures/See Serie.jpg", picture(seed: 11, tint: 0.05, shift: 6))
+    box.file("Home/Pictures/See Kopie.jpg", picture(seed: 11)) // exakte Kopie gehört zu den Duplikaten
+    for seed in 20..<34 { box.file("Home/Pictures/Bild \(seed).jpg", picture(seed: UInt64(seed))) }
+    let result = try SimilarPhotoScanner(places: box.places).scan(root: box.home, meter: ScanMeter())
+    expect(result.examined == 18, "Alle Fotos angesehen: \(result.examined)")
+    expect(result.groups.count == 1, "Eine Gruppe, verschiedene Bilder bleiben getrennt: \(result.groups.map { $0.photos.map(\.url.lastPathComponent) })")
+    expect(result.groups.first?.photos.count == 3, "Verkleinerung und Serie erkannt, exakte Kopie nicht doppelt")
+    expect(result.groups.first.map { $0.photos[0].width == 1200 } == true, "Beste Auflösung zuerst")
+
+    let small = box.home.appending(path: "Pictures/See klein.jpg")
+    var item = box.item(small, .personalFile); item.companion = original
+    var other = box.item(original, .personalFile); other.companion = small
+    expect(box.service.remove([item, other]).removed.isEmpty, "Nie die ganze Gruppe")
+    expect(box.service.remove([item]).removed.count == 1 && exists(original), "Einzelnes Foto entfernt")
+}
+
+section("Papierkorb leeren löscht nur Angezeigtes") { box in
+    let one = box.file("Home/.Trash/alt.txt", bytes(10_000, seed: 1)), folder = box.file("Home/.Trash/Ordner/tief.txt").deletingLastPathComponent()
+    let outside = box.file("Home/Documents/wichtig.txt")
+    try FileManager.default.createSymbolicLink(at: box.places.trash.appending(path: "Verweis"), withDestinationURL: box.home.appending(path: "Documents"))
+    let emptier = TrashEmptier(places: box.places)
+    let shown = emptier.contents() ?? []
+    expect(shown.count == 3, "Inhalt gelesen")
+    let later = box.file("Home/.Trash/spaeter.txt")
+    let foreign = TrashItem(url: outside, bytes: 1, stamp: FileStamp(url: outside)!)
+    let sneaky = TrashItem(url: box.places.trash.appending(path: "../Documents/wichtig.txt"), bytes: 1, stamp: FileStamp(url: outside)!)
+    let report = emptier.delete(shown + [foreign, sneaky])
+    expect(!exists(one) && !exists(folder), "Angezeigtes gelöscht")
+    expect(exists(later), "Später Hinzugekommenes bleibt")
+    expect(exists(outside) && report.failed == 2, "Außerhalb des Papierkorbs wird nie gelöscht")
+    expect(report.deleted.count == 3, "Bericht stimmt")
+}
+
+section("Sitzungen und geleerter Papierkorb") { box in
+    let service = box.service
+    let report = service.remove([box.item(box.file("Home/Documents/a.txt"), .personalFile), box.item(box.file("Home/Documents/b.txt"), .personalFile)])
+    try service.history.markEmptied([report.removed[0].trashPath], at: Date())
+    let sessions = SessionReport.group(HistoryStore(places: box.places).entries)
+    expect(sessions.count == 1 && sessions[0].entries.count == 2, "Eine Sitzung")
+    expect(sessions[0].entries.count { $0.canRestore } == 1, "Gelöschtes lässt sich nicht zurücklegen")
+    // Verlauf der ersten Version ohne die neuen Felder
+    let old = #"[{"id":"8E1F2C1B-8D0E-4E25-9C6C-0C0A3B1D5B11","date":700000000,"title":"Alt","originalPath":"/a","trashPath":"/b","bytes":5,"stamp":{"device":1,"inode":2,"isDirectory":false,"size":5,"modified":1}}]"#
+    box.file("Home/Library/Application Support/Abu Cleaner/verlauf.json", Data(old.utf8))
+    expect(HistoryStore(places: box.places).entries.count == 1, "Alter Verlauf bleibt lesbar")
+}
+
+section("Speicherplatz-Verlauf") { box in
+    let store = SpaceHistory(places: box.places), day = 86_400.0, start = Date(timeIntervalSince1970: 1_790_000_000)
+    for step in 0..<3 { store.record(VolumeInfo(total: 100, available: Int64(50 + step * 10)), at: start.addingTimeInterval(Double(step) * day)) }
+    store.record(VolumeInfo(total: 100, available: 90), at: start.addingTimeInterval(2 * day + 60))
+    let samples = SpaceHistory(places: box.places).samples
+    expect(samples.map(\.available) == [50, 60, 90], "Ein Wert pro Tag: \(samples.map(\.available))")
+    expect(SpaceHistory.change(in: samples, days: 30, now: start.addingTimeInterval(2 * day + 60))?.bytes == 40, "Veränderung")
+}
+
+section("Temporäre Dateien und Vorschläge") { box in
+    let big = bytes(1_500_000, seed: 3)
+    box.file("Temp/rest.bin", big, ageInDays: 20)
+    box.file("Temp/frisch.bin", big, ageInDays: 1)
+    box.file("Temp/com.apple.dienst", big, ageInDays: 20)
+    box.file("Home/Downloads/Alt.dmg", big, ageInDays: 40)
+    let items = try CleanupScanner(places: box.places).scan(running: [], meter: ScanMeter())
+    expect(items.filter { $0.kind == .temporary }.map(\.title) == ["rest.bin"], "Nur Altes: \(items.map(\.title))")
+    let list = Advisor.suggestions(cleanup: items, map: nil, trash: [], apps: [], appSizes: [:])
+    expect(list.map(\.kind) == [.rebuildable, .installers] && list[0].risk == .low, "Vorschläge nach Risiko: \(list.map(\.kind))")
+    expect(Advisor.suggestions(cleanup: [], map: nil, trash: nil, apps: [], appSizes: [:]).isEmpty, "Ohne Anlass kein Vorschlag")
+    refuses(.outsideAllowedArea, "Tief im Temp-Ordner") { try box.policy.check(box.file("Temp/Ordner/x"), scope: .cleanup) }
+}
+
+func fillGuided(_ box: Sandbox) {
+    let big = bytes(1_200_000, seed: 1)
+    box.file("Home/Library/Caches/com.beispiel.musik/daten", big)
+    box.file("Home/Library/Caches/com.beispiel.offen/daten", big)
+    box.file("Home/Library/Caches/Google/daten", big)
+    box.file("Home/Library/Caches/Homebrew/daten", big)
+    box.file("Home/Library/Caches/JetBrains/daten", big)
+    box.file("Home/Library/Caches/com.apple.Safari/daten", big)
+    box.file("Home/Library/Caches/com.beispiel.klein/daten", bytes(200_000, seed: 2))
+    box.file("Home/Library/Logs/Notenblatt/lauf.log", big)
+    box.file("Home/.npm/_cacache/daten", big)
+    box.file("Temp/rest.bin", big, ageInDays: 20)
+    box.file("Home/Downloads/Alt.dmg", bytes(1_300_000, seed: 3), ageInDays: 40)
+    box.file("Home/Documents/Alt Kopie.dmg", bytes(1_300_000, seed: 3), ageInDays: 40)
+    box.file("Home/Downloads/Rest.crdownload", bytes(1_100_000, seed: 4), ageInDays: 20)
+    box.file("Home/Documents/Vertrag.pdf", bytes(1_500_000, seed: 5), ageInDays: 50)
+    box.file("Home/Downloads/Vertrag (1).pdf", bytes(1_500_000, seed: 5))
+    box.file("Home/.Trash/alt.txt", bytes(10_000, seed: 6))
+    for (name, program) in [("tot", "/gibt/es/nicht"), ("extern", "/Volumes/Weg/dienst")] {
+        box.file("Home/Library/LaunchAgents/de.beispiel.\(name).plist",
+                 try! PropertyListSerialization.data(fromPropertyList: ["Label": "de.beispiel.\(name)", "Program": program], format: .xml, options: 0))
+    }
+}
+let openApp = [RunningApp(bundleID: "com.beispiel.offen", name: "Offen")]
+extension Sandbox {
+    func guided(_ mode: CleanMode, developer: Bool = true) throws -> GuidedFindings {
+        try GuidedScanner(places: places).scan(mode, running: openApp, includesDeveloper: developer, meter: ScanMeter())
+    }
+    var cleaner: GuidedCleaner { GuidedCleaner(service: service, emptier: TrashEmptier(places: places)) }
+}
+extension GuidedFindings {
+    func names(_ kind: GuidedGroup.Kind) -> Set<String> { Set(groups.first { $0.kind == kind }?.items.map(\.url.lastPathComponent) ?? []) }
+}
+
+section("Geführt: Schnell") { box in
+    fillGuided(box)
+    let found = try box.guided(.quick)
+    expect(found.groups.map(\.kind) == [.caches, .logs, .temporary, .partials, .installers, .trash], "Bereiche: \(found.groups.map(\.kind))")
+    expect(found.names(.caches) == ["com.beispiel.musik", "Google"], "Zwischenspeicher: \(found.names(.caches))")
+    expect(found.busyApps == ["Offen"] && found.busyBytes > 1_000_000, "Laufendes Programm bleibt außen vor")
+    let chosen = Set(found.preselection.map(\.lastPathComponent))
+    expect(chosen == ["com.beispiel.musik", "Google", "Notenblatt", "rest.bin", "Rest.crdownload"], "Vorauswahl: \(chosen)")
+    expect(!found.isPartial && found.trashIsReadable, "Vollständig")
+    let late = try GuidedScanner(places: box.places, quickLimit: -1).scan(.quick, running: [], includesDeveloper: true, meter: ScanMeter())
+    expect(late.isPartial && late.names(.caches).isEmpty, "Nach Ablauf der Zeit als unvollständig gemeldet")
+}
+
+section("Geführt: Gründlich") { box in
+    fillGuided(box)
+    let found = try box.guided(.thorough)
+    expect(found.names(.caches) == ["com.beispiel.musik", "com.beispiel.klein", "Google", "Homebrew", "JetBrains"], "Zwischenspeicher: \(found.names(.caches))")
+    expect(found.names(.developer) == ["_cacache"], "Entwicklerdaten")
+    expect(try box.guided(.thorough, developer: false).names(.developer).isEmpty, "Einfacher Modus ohne Entwicklerdaten")
+    expect(found.names(.startup) == ["de.beispiel.tot.plist"], "Verwaister Autostart: \(found.names(.startup))")
+    expect(found.names(.duplicates) == ["Vertrag (1).pdf"], "Kopie statt Original, nichts doppelt gelistet: \(found.names(.duplicates))")
+    let chosen = Set(found.preselection.map(\.lastPathComponent))
+    expect(chosen.isDisjoint(with: ["JetBrains", "Alt.dmg", "Vertrag (1).pdf", "alt.txt"]), "Persönliches ist nicht vorausgewählt: \(chosen)")
+    expect(Set(found.items.map(\.url)).count == found.items.count, "Jedes Objekt nur einmal")
+}
+
+section("Geführt: Bereinigen, freigeben, zurücklegen") { box in
+    fillGuided(box)
+    let found = try box.guided(.thorough), before = found.items.count
+    expect(found.items.allSatisfy { exists($0.url) }, "Suche verändert nichts")
+    let safe = found.items.filter { found.preselection.contains($0.url) }
+    let report = box.cleaner.run(safe, running: openApp, meter: ScanMeter())
+    expect(report.removal.failed.isEmpty && report.removal.removed.count == safe.count && report.trash.deleted.isEmpty, "Auswahl verschoben: \(report.removal.failed.map(\.message))")
+    expect(found.items.filter { !found.preselection.contains($0.url) }.allSatisfy { exists($0.url) } && before > safe.count, "Nicht Gewähltes bleibt")
+    let back = report.removal.removed[0]
+    try box.service.restore(back)
+    let freed = box.cleaner.release(report.removal.removed, meter: ScanMeter())
+    expect(freed.deleted.count == safe.count - 1 && freed.failed == 0, "Nur Aufgeräumtes gelöscht: \(freed)")
+    expect(exists(URL(filePath: back.originalPath)) && exists(box.places.trash.appending(path: "alt.txt")), "Zurückgelegtes und fremder Papierkorb-Inhalt bleiben")
+    expect(box.history.entries.count { $0.canRestore } == 0, "Verlauf weiß, was gelöscht ist")
+}
+
+section("Geführt: Papierkorb und Kopien nur auf Wunsch") { box in
+    fillGuided(box)
+    let found = try box.guided(.thorough)
+    let report = box.cleaner.run(found.items, running: [], meter: ScanMeter())
+    expect(report.removal.failed.isEmpty, "Alles gewählt: \(report.removal.failed.map { "\($0.item.title): \($0.message)" })")
+    expect(report.trash.deleted.count == 1 && !exists(box.places.trash.appending(path: "alt.txt")), "Papierkorb-Inhalt gelöscht")
+    expect(exists(box.home.appending(path: "Documents/Vertrag.pdf")) && exists(box.home.appending(path: "Documents/Alt Kopie.dmg")), "Je eine Fassung bleibt")
+    expect(exists(box.home.appending(path: "Library/Caches/com.beispiel.offen")), "Daten des laufenden Programms bleiben")
+}
+
+section("Geführt: nichts da, Fehler, Abbruch") { box in
+    for mode in CleanMode.allCases { expect(try box.guided(mode).groups.isEmpty, "Leer: \(mode)") }
+    fillGuided(box)
+    let found = try box.guided(.quick), safe = found.items.filter { found.preselection.contains($0.url) }
+    // Verschwunden, verändert, gesperrt und inzwischen in Benutzung
+    let locked = box.home.appending(path: "Library/Logs")
+    try FileManager.default.removeItem(at: box.root.appending(path: "Temp/rest.bin"))
+    box.file("Home/Downloads/Rest.crdownload", bytes(1_100_001, seed: 8))
+    chmod(locked.path, 0o555); defer { chmod(locked.path, 0o755) }
+    let report = box.cleaner.run(safe, running: [RunningApp(bundleID: "com.google.Chrome", name: "Google Chrome")], meter: ScanMeter())
+    expect(report.removal.removed.map(\.title) == ["com.beispiel.musik: Zwischenspeicher"], "Rest läuft weiter: \(report.removal.removed.map(\.title))")
+    expect(report.removal.failed.count == 4, "Vier Gründe: \(report.removal.failed.map(\.message))")
+    expect(exists(box.home.appending(path: "Library/Logs/Notenblatt")), "Gesperrtes bleibt")
+
+    final class Box<T>: @unchecked Sendable { var value: T?; var error: Error? }
+    func wait<T: Sendable>(cancelling: Bool, _ work: @escaping @Sendable () throws -> T) -> Box<T> {
+        let done = DispatchSemaphore(value: 0), result = Box<T>()
+        let task = Task.detached {
+            while cancelling, !Task.isCancelled { usleep(500) }
+            do { result.value = try work() } catch { result.error = error }
+            done.signal()
+        }
+        if cancelling { task.cancel() }
+        done.wait()
+        return result
+    }
+    let places = box.places, cleaner = box.cleaner, rest = try box.guided(.thorough).items
+    for mode in CleanMode.allCases {
+        let stopped = wait(cancelling: true) { try GuidedScanner(places: places).scan(mode, running: [], includesDeveloper: true, meter: ScanMeter()) }
+        expect(stopped.value == nil && stopped.error is CancellationError, "Suche bricht ab: \(mode)")
+    }
+    let halted = wait(cancelling: true) { cleaner.run(rest, running: [], meter: ScanMeter()) }.value
+    expect(halted?.wasStopped == true && halted?.didAnything == false && rest.allSatisfy { exists($0.url) }, "Abbruch rührt nichts mehr an")
+    // Abbruch nach dem zweiten Objekt: Das Erledigte ist verzeichnet, der Rest bleibt liegen.
+    struct StoppingTrasher: Trasher {
+        let inner: FolderTrasher, count = Box<Int>()
+        func trash(_ url: URL) throws -> URL {
+            count.value = (count.value ?? 0) + 1
+            if count.value == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+            return try inner.trash(url)
+        }
+    }
+    chmod(locked.path, 0o755)
+    let service = RemovalService(policy: box.policy, trasher: StoppingTrasher(inner: FolderTrasher(folder: places.trash)), history: box.history)
+    let half = wait(cancelling: false) { GuidedCleaner(service: service, emptier: TrashEmptier(places: places)).run(rest, running: [], meter: ScanMeter()) }.value
+    expect(half?.removal.removed.count == 2 && half?.wasStopped == true && half?.trash.deleted.isEmpty == true, "Mittendrin angehalten")
+    expect(rest.count { exists($0.url) } == rest.count - 2, "Rest bleibt liegen")
+    for entry in half?.removal.removed ?? [] { try box.service.restore(entry) }
+    expect(rest.allSatisfy { exists($0.url) }, "Alles zurückgelegt")
+}
+
+section("Duplikate") { box in
+    let content = bytes(300_000, seed: 7)
+    let original = box.file("Home/Documents/Vertrag.pdf", content, ageInDays: 50)
+    let copy = box.file("Home/Downloads/Vertrag (1).pdf", content)
+    var similar = content; similar[150_000] ^= 1 // gleiche Größe, gleicher Anfang, gleiches Ende
+    box.file("Home/Documents/Fast gleich.pdf", similar)
+    box.file("Home/Documents/projekt/node_modules/x.pdf", content)
+    let clone = box.home.appending(path: "Documents/Klon.pdf")
+    expect(clonefile(original.path, clone.path, 0) == 0, "APFS-Klon anlegen")
+    let hard = box.home.appending(path: "Documents/Hart.pdf")
+    expect(link(copy.path, hard.path) == 0, "Harten Link anlegen")
+
+    let result = try DuplicateScanner(places: box.places).scan(root: box.home, minimumBytes: 100_000, meter: ScanMeter())
+    expect(result.groups.count == 1, "Eine Gruppe: \(result.groups.count)")
+    guard let group = result.groups.first else { return }
+    expect(group.files.count == 3, "Drei Dateien, harter Link zählt einmal: \(group.files.map { $0.url.lastPathComponent })")
+    expect(!group.files.contains { $0.url.lastPathComponent == "Fast gleich.pdf" }, "Fast gleiche Datei ausgeschlossen")
+    expect(group.clones == [original, clone], "Klone erkannt: \(group.clones.map(\.lastPathComponent))")
+    expect(group.savings(removing: [clone]) == 0, "Klon spart nichts")
+    expect(["Vertrag.pdf", "Klon.pdf"].contains(group.suggestedKeeper.lastPathComponent), "Original vorgeschlagen")
+}
+
+section("Duplikate: Letzte Kopie ist geschützt") { box in
+    let content = bytes(200_000, seed: 9)
+    let a = box.file("Home/Documents/a.bin", content), b = box.file("Home/Documents/b.bin", content)
+    let both = box.service.remove([box.item(a, .personalFile, twin: b), box.item(b, .personalFile, twin: a)])
+    expect(both.removed.isEmpty && exists(a) && exists(b), "Nie beide Kopien")
+    let item = box.item(a, .personalFile, twin: b)
+    var other = content; other[100_000] ^= 1
+    try other.write(to: b)
+    expect(box.service.remove([item]).removed.isEmpty && exists(a), "Zwilling verändert: nichts entfernt")
+    try content.write(to: b)
+    expect(box.service.remove([item]).removed.count == 1 && exists(b), "Identisch: nur eine entfernt")
+}
+
+section("Apps und Reste") { box in
+    let url = box.app("Notizblock", "de.beispiel.notiz")
+    box.app("Notizblock Beta", "de.beispiel.notiz.beta")
+    box.app("Safari", "com.apple.Safari")
+    box.app("Werkzeug", "de.beispiel.werkzeug", in: "Applications/Sammlung")
+    for path in ["Preferences/de.beispiel.notiz.plist", "Caches/de.beispiel.notiz/a", "Application Support/Notizblock/daten",
+                 "Preferences/de.beispiel.notiz.beta.plist", "Preferences/de.beispiel.notizen.plist", "Caches/com.apple.Safari/a",
+                 "Group Containers/ABC123.de.beispiel.notiz/a", "Preferences/de.beispiel.notiz.anderes.plist",
+                 "Application Support/Notizblock Pro/daten", "Saved Application State/de.beispiel.notiz.savedState/a"] {
+        box.file("Home/Library/" + path)
+    }
+    let scanner = AppScanner(places: box.places)
+    let apps = scanner.installed()
+    expect(apps.map(\.name) == ["Notizblock", "Notizblock Beta", "Werkzeug"], "Apps ohne Apple: \(apps.map(\.name))")
+    guard let app = apps.first(where: { $0.url == url }) else { return expect(false, "App gefunden") }
+    let rest = try scanner.leftovers(of: app, among: apps, meter: ScanMeter())
+    let safe = Set(rest.filter(\.isSafeDefault).map { $0.url.lastPathComponent })
+    expect(safe == ["de.beispiel.notiz.plist", "de.beispiel.notiz", "de.beispiel.notiz.savedState"], "Vorausgewählt: \(safe)")
+    let review = Set(rest.filter { !$0.isSafeDefault }.map { $0.url.lastPathComponent })
+    expect(review == ["Notizblock", "ABC123.de.beispiel.notiz", "de.beispiel.notiz.anderes.plist"], "Zu prüfen: \(review)")
+    let report = box.service.remove([box.item(url, .app)] + rest.filter(\.isSafeDefault).map { box.item($0.url, .leftover) })
+    expect(report.removed.count == 4 && report.failed.isEmpty, "Deinstallation: \(report.failed.map(\.message))")
+    try box.service.restore(report.removed[0])
+    expect(exists(url.appending(path: "Contents/Info.plist")), "App zurückgelegt")
+
+    box.app("Notizblock", "de.beispiel.notiz", in: "Applications/Alt")
+    let twice = scanner.installed()
+    expect(try scanner.leftovers(of: app, among: twice, meter: ScanMeter()).isEmpty, "Zweite Installation schützt Daten")
+}
+
+section("Bleibt das Programm liegen, bleiben auch seine Dateien") { box in
+    let app = box.app("Notizblock", "de.beispiel.notiz")
+    let settings = box.file("Home/Library/Preferences/de.beispiel.notiz.plist")
+    struct Denied: Trasher {
+        let inner: FolderTrasher
+        func trash(_ url: URL) throws -> URL {
+            if url.pathExtension == "app" { throw CocoaError(.fileWriteNoPermission) }
+            return try inner.trash(url)
+        }
+    }
+    let service = RemovalService(policy: box.policy, trasher: Denied(inner: FolderTrasher(folder: box.places.trash)), history: box.history)
+    let report = service.remove([box.item(settings, .leftover), box.item(app, .app)])
+    expect(report.removed.isEmpty && exists(settings) && exists(app), "Nichts entfernt")
+    expect(report.failed.count == 2 && report.failed.allSatisfy(\.needsPermission), "Beides kann der Finder nachholen")
+}
+
+section("Autostart verständlich erklärt") { box in
+    func agent(_ label: String, _ extra: [String: Any]) {
+        let plist = try! PropertyListSerialization.data(fromPropertyList: ["Label": label].merging(extra) { $1 }, format: .xml, options: 0)
+        box.file("Home/Library/LaunchAgents/\(label).plist", plist)
+    }
+    agent("de.weg.dienst", ["ProgramArguments": ["/gibt/es/nicht"], "RunAtLoad": true])
+    agent("de.beispiel.notiz.updater", ["Program": "/bin/ls", "StartInterval": 7200])
+    agent("com.apple.eigener", ["Program": "/bin/ls"])
+    let app = box.app("Notizblock", "de.beispiel.notiz")
+    let items = StartupScanner(places: box.places).scan(apps: AppScanner(places: box.places).installed().filter { $0.url == app })
+    expect(items.count == 2 && items[0].programMissing && items[0].canRemove && !items[0].canPause, "Verwaister Eintrag zuerst")
+    guard items.count == 2 else { return }
+    expect(items[1].owner == "Notizblock" && items[1].purpose.contains("Updates") && items[1].timing.contains("alle 2 Stunden"),
+           "Erklärung: \(items[1].owner), \(items[1].purpose), \(items[1].timing)")
+    expect(StartupScanner.owner(label: "x.y", program: "/Applications/Mein Tool.app/Contents/MacOS/h", apps: []) == "Mein Tool", "Name aus Pfad")
+    let zweites = box.app("Rechenheft", "de.beispiel.heft")
+    let both = AppScanner(places: box.places).installed().filter { [app, zweites].contains($0.url) }
+    expect(StartupScanner.owner(label: "de.beispiel.heft.helfer", program: nil, apps: both) == "Rechenheft", "Volle Kennung geht vor")
+    expect(StartupScanner.owner(label: "de.beispiel.unklar", program: nil, apps: both) == "Beispiel", "Mehrere Programme eines Herstellers: nicht raten")
+    let labels = StartupScanner.pausedLabels(in: "disabled services = {\n\t\"a.b\" => disabled\n\t\"c.d\" => enabled\n\t\"e.f\" => true\n}")
+    expect(labels == ["a.b", "e.f"], "Angehaltene Dienste: \(labels)")
+    expect(StartupScanner.command(pause: true, label: "a.b") == ["/bin/launchctl", "disable", "gui/\(getuid())/a.b"], "Befehl")
+    expect(try CommandRunner.run(["/bin/echo", "hallo"]) == "hallo", "Befehl läuft")
+    do { try CommandRunner.run(["/usr/bin/false"]); expect(false, "Fehler wird gemeldet") } catch { expect(true, "") }
+}
+
+section("Messen zählt harte Links einmal und bricht ab") { box in
+    let a = box.file("Home/Documents/a.bin", bytes(500_000, seed: 1))
+    link(a.path, box.home.appending(path: "Documents/b.bin").path)
+    let size = Walker.measure(box.home.appending(path: "Documents"))
+    expect(size.files == 1 && size.bytes >= 500_000 && size.bytes < 700_000, "Größe \(size.bytes)")
+}
+
+section("Systemwerte") { _ in
+    let old = CPUTicks(user: .max - 9, system: 0, idle: 100, nice: 0)
+    expect(CPUTicks(user: 15, system: 5, idle: 170, nice: 0).share(since: old) == 0.3, "Anteil stimmt auch nach Zählerüberlauf")
+    expect(old.share(since: old) == nil, "Ohne Unterschied kein Wert")
+    let before = NetworkCounters(links: [1: .init(received: 1000, sent: 500), 2: .init(received: 9000, sent: 9000)])
+    let after = NetworkCounters(links: [1: .init(received: 5000, sent: 1500), 2: .init(received: 10, sent: 10), 3: .init(received: 7_000_000, sent: 1)])
+    expect(after.rate(since: before, seconds: 2) == NetworkRate(down: 2000, up: 500), "Neue und zurückgesetzte Anschlüsse zählen nicht")
+    expect(after.rate(since: before, seconds: 0) == nil, "Keine Rate ohne Zeit")
+    let nearEnd = NetworkCounters(links: [1: .init(received: UInt64(UInt32.max) - 999, sent: 0)])
+    expect(NetworkCounters(links: [1: .init(received: 1000, sent: 0)]).rate(since: nearEnd, seconds: 2)?.down == 1000, "Überlauf des Netzwerkzählers")
+    let memory = SystemReader.memory()
+    expect(memory.map { $0.used > 0 && $0.used <= $0.total } ?? false, "RAM plausibel")
+    expect(SystemReader.cpu() != nil && SystemReader.network() != nil, "CPU und Netzwerk lesbar")
+    expect(SystemReader.battery().map { (0...100).contains($0.percent) } ?? true, "Akku plausibel")
+}
+
+section("Festplattenvollzugriff") { box in
+    let readable = box.file("Home/Library/Safari/x", Data([1])).deletingLastPathComponent().path, missing = box.home.appending(path: "gibt-es-nicht").path
+    let locked = box.file("Home/gesperrt", Data([1]))
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+    expect(DiskAccess.isGranted(probing: [missing, readable]), "Ein fehlender Ort verdeckt den Zugriff nicht")
+    expect(DiskAccess.isGranted(probing: [locked.path, missing, readable]), "Ein gesperrter Ort verdeckt den Zugriff nicht")
+    expect(!DiskAccess.isGranted(probing: [missing, locked.path]) && !DiskAccess.isGranted(probing: []), "Ohne lesbaren Ort kein Zugriff")
+    let real = DiskAccess.probes(.real()), present = real.filter { var info = stat(); return lstat($0, &info) == 0 }
+    expect(present.count >= 3, "Mehrere Prüforte gibt es auf diesem Mac: \(present.count)")
+    print("  Auf diesem Mac vorhanden: \(present.count) von \(real.count), Zugriff für diesen Test: \(DiskAccess.isGranted(.real()))")
+}
+
+section("Netzwerktest") { box in
+    func report(_ down: Double, _ up: Double) -> NetworkReport { NetworkReport(down: down * 1e6, up: up * 1e6) }
+    expect([report(300, 90), report(60, 12), report(8, 2), report(3, 1), report(0.2, 0.1)].map(\.grade) == [.strong, .good, .fair, .weak, .weak], "Urteil")
+    expect(report(300, 2).grade == .fair && report(300, 2).isHeldBackByUpload && !report(8, 90).isHeldBackByUpload, "Schwacher Upload bremst")
+    expect([-50, -65, -75, -90].map { NetworkReport(down: 1, up: 1, signal: $0).signalGrade } == [.strong, .good, .fair, .weak], "Empfang")
+    func parsed(_ text: String) throws -> NetworkReport? { try NetworkTest.parse(Data(text.utf8))?.0 }
+    func failure(_ text: String) -> NetworkFailure? { do { _ = try parsed(text); return nil } catch { return error as? NetworkFailure } }
+    expect(try parsed(#"{"dl_throughput":313685664,"ul_throughput":88034576,"base_rtt":25.5,"interface_name":"en0"}"#) == NetworkReport(down: 313_685_664, up: 88_034_576, delay: 25.5), "Ergebnis")
+    expect(try parsed(#"{"dl_throughput":1000000,"ul_throughput":1000000}"#)?.delay == nil && parsed("usage: networkQuality") == nil && parsed("") == nil, "Ältere Ausgaben")
+    expect(failure(#"{"error_code":-1009,"error_domain":"NSURLErrorDomain"}"#) == .offline, "Offline")
+    expect(failure(#"{"error_code":-1003,"error_domain":"NSURLErrorDomain"}"#) == .unreachable && failure(#"{"error_code":-1001,"error_domain":"NSURLErrorDomain"}"#) == .unreachable, "Server nicht erreichbar")
+    expect(failure(#"{"error_code":5,"error_domain":"Anderes"}"#) == .failed && failure(#"{"dl_throughput":0,"ul_throughput":0}"#) == .failed, "Fehler und leere Messung")
+
+    func tool(_ name: String, _ script: String) throws -> NetworkTest {
+        let url = box.file("Temp/\(name)", Data(("#!/bin/sh\n" + script).utf8))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return NetworkTest(tool: url.path, timeout: 1.5)
+    }
+    let old = try tool("alt", #"[ "$2" = "-M" ] && { echo usage; exit 1; }; echo '{"dl_throughput":7000000,"ul_throughput":2000000}'"#)
+    expect(try old.run().grade == .fair, "Älteres macOS ohne „-M“")
+    let long = try tool("lang", #"head -c 300000 /dev/zero | tr '\0' ' '; echo '{"dl_throughput":7000000,"ul_throughput":2000000}'"#)
+    expect(try long.run().down == 7_000_000, "Lange Ausgabe blockiert nicht")
+    func ending(_ test: NetworkTest) -> NetworkFailure? { do { _ = try test.run(); return nil } catch { return error as? NetworkFailure } }
+    let begin = Date()
+    let stuck = try tool("haengt", "exec sleep 30")
+    expect(ending(stuck) == .unreachable && Date().timeIntervalSince(begin) < 4, "Hängender Test endet")
+    let broken = try tool("kaputt", "exit 3")
+    expect(ending(NetworkTest(tool: "/gibt/es/nicht")) == .failed && ending(broken) == .failed, "Fehlendes oder kaputtes Werkzeug")
+}
+
+section("RAM") { _ in
+    expect(MemoryReport(before: 500, after: 900).freed == 0, "Mehr belegt als vorher zeigt nie einen Gewinn")
+    expect(!MemoryReport(before: 1_050_000_000, after: 1_000_000_000).isNoticeable && MemoryReport(before: 900_000_000, after: 100_000_000).isNoticeable, "Rauschen gilt nicht als Erfolg")
+    let processes: [(path: String, bytes: Int64)] = [("/Applications/A.app/Contents/MacOS/A", 5), ("/Applications/A.app/Contents/Frameworks/H.app/Contents/MacOS/H", 7), ("/Applications/A.app2/x", 100)]
+    expect(ProcessMemory.sum(processes, inside: "/Applications/A.app") == 12, "Hilfsprozesse zählen mit, Nachbarn nicht")
+    expect(ProcessMemory.all().contains { $0.path.hasSuffix("/tests") && $0.bytes > 1_000_000 }, "Eigener Speicher lesbar")
+    var small = MemoryRelief(); small.limit = 128 << 20; small.settle = 0.1
+    expect(try small.run() != nil, "Kleiner Durchgang misst zweimal")
+    expect(MemoryRelief().limit <= 4 << 30, "Obergrenze")
+}
+
+section("Speicherkarte") { box in
+    let a = FolderNode(url: box.home.appending(path: "A"), bytes: 100, files: 4, children: [FolderNode(url: box.home.appending(path: "A/B"), bytes: 70, files: 3)])
+    var map = StorageMap(root: FolderNode(url: box.home, bytes: 150, files: 6, children: [a]))
+    let file = box.home.appending(path: "A/B/x").path, other = box.home.appending(path: "AB/x").path
+    map.remove([file], bytes: [file: 30, other: 5])
+    expect(map.root.bytes == 120 && map.root.children[0].bytes == 70 && map.root.children[0].children[0].bytes == 40, "Entferntes verkleinert die Ordner darüber")
+    map.remove([box.home.appending(path: "A").path], bytes: [box.home.appending(path: "A").path: 70])
+    expect(map.root.bytes == 50 && map.root.children.isEmpty, "Entfernter Ordner verschwindet")
+}
+
+section("Erklärungen") { box in
+    let unknown = Explanation.cleanup(.caches, url: URL(filePath: "/x/de.beispiel.app"), title: "Muster").effect
+    for name in CleanupScanner.knownCaches.keys { expect(Explanation.cleanup(.caches, url: URL(filePath: "/x/\(name)"), title: "Muster").effect != unknown, "Eigener Text für \(name)") }
+    let vague = Explanation.cleanup(.developer, url: URL(filePath: "/x/unbekannt"), title: "Muster").effect
+    for path in SafetyPolicy.rebuildableFolders + ["Library/Developer/Xcode/iOS DeviceSupport/17.0"] {
+        expect(Explanation.cleanup(.developer, url: box.home.appending(path: path), title: "Muster").effect != vague, "Eigener Text für \(path)")
+    }
+    let settings = Explanation.leftover(URL(filePath: "/x/Unbekannt/y"), app: "Muster").effect
+    for area in SafetyPolicy.leftoverFolders where !area.hasPrefix("Preferences") { expect(Explanation.leftover(box.home.appending(path: "Library/\(area)/y"), app: "Muster").effect != settings, "Eigener Text für \(area)") }
+    for name in ["JetBrains", "Google", "ms-playwright"] { expect(Explanation.cleanup(.caches, url: URL(filePath: "/x/\(name)"), title: name).warning != nil, "Warnung bei \(name)") }
+    expect(Explanation.trash(box.home, from: nil).isFinal && Explanation.file(box.home, isInCloud: true).warning!.contains("allen deinen Geräten"), "Endgültiges und iCloud werden benannt")
+    _ = box.file("Home/Library/Caches/de.beispiel.app/gross.db", Data(count: 90_000)); _ = box.file("Home/Library/Caches/de.beispiel.app/klein.db", Data(count: 10))
+    let peek = try ContentPeek.read(box.home.appending(path: "Library/Caches/de.beispiel.app"), limit: 1)
+    expect(peek?.parts.map(\.name) == ["gross.db"] && peek?.others == 1 && peek?.files == 2, "Zeigt den echten Inhalt")
+}
+
+if CommandLine.arguments.contains("--echter-papierkorb") {
+    section("Echter Papierkorb: hin und zurück") { box in
+        let url = box.file("Home/Documents/abucleaner-test-\(UUID().uuidString).txt", Data("Test".utf8))
+        let service = RemovalService(policy: box.policy, trasher: SystemTrasher(), history: box.history)
+        let report = service.remove([box.item(url, .personalFile)])
+        expect(report.removed.count == 1, "In den Papierkorb: \(report.failed.map(\.message))")
+        guard let entry = report.removed.first else { return }
+        print("  Papierkorb-Ordner: \((entry.trashPath as NSString).deletingLastPathComponent)")
+        try service.restore(entry)
+        expect(exists(url) && !exists(URL(filePath: entry.trashPath)), "Zurückgelegt")
+    }
+}
+
+print(failures == 0 ? "\n✓ \(passed) Prüfungen bestanden" : "\n✗ \(failures) fehlgeschlagen, \(passed) bestanden")
+exit(failures == 0 ? 0 : 1)

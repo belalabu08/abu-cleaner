@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>AbuCleaner.Core</AssemblyName>
+    <RootNamespace>AbuCleaner.Core</RootNamespace>
+    <IsTrimmable>true</IsTrimmable>
+    <!-- Nur zum Entwickeln auf anderen Systemen: ein einfaches Dateisystem statt der Windows-Aufrufe. -->
+    <DefineConstants Condition="'$(Configuration)' != 'Release'">$(DefineConstants);PREVIEW</DefineConstants>
+  </PropertyGroup>
+  <!-- Bildverarbeitung für ähnliche Fotos. Dieselbe Bibliothek zeichnet auch die Oberfläche. -->
+  <ItemGroup><PackageReference Include="Avalonia.Skia" Version="12.2.2" /></ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Abu Cleaner Pruefung" />
+  </ItemGroup>
+</Project>

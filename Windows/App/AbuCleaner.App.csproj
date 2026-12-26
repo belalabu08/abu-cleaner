@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><StartupObject>AbuCleaner.App.Program</StartupObject>
+    <AssemblyName>Abu Cleaner</AssemblyName>
+    <RootNamespace>AbuCleaner.App</RootNamespace>
+    <AssemblyTitle>Abu Cleaner</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Das Symbol zeichnet das Bauskript aus demselben Zeichen wie die Oberfläche. -->
+    <ApplicationIcon Condition="'$(ABU_ICON)' != ''">$(ABU_ICON)</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/AbuCleaner.Core.csproj" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Abu Cleaner Bilder" /></ItemGroup>
+</Project>
