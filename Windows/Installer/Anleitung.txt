@@ -1,0 +1,13 @@
+﻿ABU CLEANER: PRÜFUNG AUF EINEM WINDOWS-PC
+
+1. Erst alles entpacken: Rechtsklick auf die ZIP-Datei, "Alle extrahieren".
+2. "Abu Cleaner Pruefung.exe" doppelklicken.
+   Warnt Windows vor einer unbekannten App: "Weitere Informationen",
+   dann "Trotzdem ausführen". Das kommt, weil das Programm nicht signiert ist.
+3. Am Ende steht "Alles in Ordnung" oder eine Liste mit Zeilen, die nicht
+   stimmen. Diese Zeilen brauche ich, am einfachsten als Foto.
+
+Die Prüfung legt eigene Testdateien im Ordner für temporäre Dateien an und
+arbeitet nur mit ihnen. Einige davon legt sie in deinen Papierkorb, holt sie
+zurück oder löscht sie dort wieder. Alles andere im Papierkorb bleibt, wie es
+ist. Auch deine übrigen Dateien und Programme bleiben unberührt.

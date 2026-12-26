@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Abu Cleaner Pruefung</AssemblyName>
+    <RootNamespace>AbuCleaner.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Core/AbuCleaner.Core.csproj" /></ItemGroup>
+</Project>

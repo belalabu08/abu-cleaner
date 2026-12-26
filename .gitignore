@@ -1,0 +1,15 @@
+build/
+dist/
+bin/
+obj/
+.DS_Store
+
+# Zertifikat und Kennwort zum Signieren: niemals hochladen
+Signatur/
+*.keychain-db
+*.p12
+*.pem
+
+# Entwürfe
+Entwürfe/
+Neue Ansichten.png
