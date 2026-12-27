@@ -15,21 +15,23 @@ public enum Refusal
     Missing, Changed, Symlink, OutsideAllowedArea, ProtectedLocation, InsidePackage, SystemItem, OwnApp, TwinMissing, CompanionMissing,
 }
 
-public sealed class RefusalException(Refusal reason) : Exception(Text(reason))
+public sealed class RefusalException(Refusal reason) : Exception(Text(reason).German), IExplained
 {
-    public Refusal Reason => reason;
-    private static string Text(Refusal reason) => reason switch
+    public Refusal Refusal => reason;
+    public Phrase Reason => Text(reason);
+    public override string Message => Reason.Text;
+    private static Phrase Text(Refusal reason) => reason switch
     {
-        Refusal.Missing => "Ist nicht mehr vorhanden.",
-        Refusal.Changed => "Wurde seit der Suche verändert und deshalb nicht angefasst. Bitte neu suchen.",
-        Refusal.Symlink => "Ist nur ein Verweis auf einen anderen Ort und bleibt deshalb liegen.",
-        Refusal.OutsideAllowedArea => "Liegt außerhalb der Bereiche, in denen Abu Cleaner aufräumen darf.",
-        Refusal.ProtectedLocation => "Gehört zu einem geschützten Ordner.",
-        Refusal.InsidePackage => "Ist Teil eines Programms oder einer Mediathek und würde dort fehlen.",
-        Refusal.SystemItem => "Gehört zu Windows oder wird von mehreren Programmen gebraucht.",
-        Refusal.OwnApp => "Abu Cleaner kann sich nicht selbst entfernen.",
-        Refusal.TwinMissing => "Die Kopie, die bleiben soll, ist nicht mehr identisch. Zur Sicherheit wurde nichts entfernt.",
-        _ => "Das Foto, das bleiben soll, ist nicht mehr da. Zur Sicherheit wurde nichts entfernt.",
+        Refusal.Missing => P("No longer exists.", "Ist nicht mehr vorhanden."),
+        Refusal.Changed => P("Has changed since the scan, so it wasn’t touched. Please scan again.", "Wurde seit der Suche verändert und deshalb nicht angefasst. Bitte neu suchen."),
+        Refusal.Symlink => P("Is only a link to another place, so it stays.", "Ist nur ein Verweis auf einen anderen Ort und bleibt deshalb liegen."),
+        Refusal.OutsideAllowedArea => P("Is outside the areas Abu Cleaner is allowed to clean up.", "Liegt außerhalb der Bereiche, in denen Abu Cleaner aufräumen darf."),
+        Refusal.ProtectedLocation => P("Belongs to a protected folder.", "Gehört zu einem geschützten Ordner."),
+        Refusal.InsidePackage => P("Is part of an app or media library and would be missing there.", "Ist Teil eines Programms oder einer Mediathek und würde dort fehlen."),
+        Refusal.SystemItem => P("Belongs to Windows or is needed by several apps.", "Gehört zu Windows oder wird von mehreren Programmen gebraucht."),
+        Refusal.OwnApp => P("Abu Cleaner can’t remove itself.", "Abu Cleaner kann sich nicht selbst entfernen."),
+        Refusal.TwinMissing => P("The copy that should stay is no longer identical. To be safe, nothing was removed.", "Die Kopie, die bleiben soll, ist nicht mehr identisch. Zur Sicherheit wurde nichts entfernt."),
+        _ => P("The photo that should stay is gone. To be safe, nothing was removed.", "Das Foto, das bleiben soll, ist nicht mehr da. Zur Sicherheit wurde nichts entfernt."),
     };
 }
 

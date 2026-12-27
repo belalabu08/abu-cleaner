@@ -9,8 +9,8 @@ struct AboutButton: View {
     @State private var isOpen = false
     var body: some View {
         Button { isOpen.toggle() } label: { Image(systemName: "info.circle").foregroundStyle(isOpen ? Tone.accent : Tone.inkSoft) }
-            .buttonStyle(.borderless).help("Was ist das?").accessibilityLabel("Was ist \(title)?")
-            .popover(isPresented: $isOpen, arrowEdge: .bottom) { AboutCard(title: title, url: url, about: about()).environment(model).environment(\.locale, german) }
+            .buttonStyle(.borderless).help(L("What is this?", "Was ist das?")).accessibilityLabel(L("About \(title)", "Was ist \(title)?"))
+            .popover(isPresented: $isOpen, arrowEdge: .bottom) { AboutCard(title: title, url: url, about: about()).environment(model).environment(\.locale, Language.current.locale) }
     }
 }
 
@@ -31,9 +31,9 @@ struct AboutCard: View {
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(url.path)
                 }
             }
-            part("Was ist das?", about.what)
+            part(L("What is this?", "Was ist das?"), about.what.text)
             if isPeeking || peek?.parts.isEmpty == false { contents }
-            part("Was passiert beim Löschen?", about.effect)
+            part(L("What happens if I delete it?", "Was passiert beim Löschen?"), about.effect.text)
             if let warning = about.warning {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(about.isFinal ? Tone.alert : Tone.caution).accessibilityHidden(true)
@@ -44,7 +44,7 @@ struct AboutCard: View {
                 Rectangle().fill(Tone.line).frame(height: 1)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
-                    Text("Kommt zuerst in den Papierkorb. Bis der geleert ist, kannst du es zurückholen, solange am alten Ort nichts Neues liegt.")
+                    Text(L("Goes to the Trash first. Until you empty it, you can restore this, as long as nothing new has taken its old place.", "Kommt zuerst in den Papierkorb. Bis der geleert ist, kannst du es zurückholen, solange am alten Ort nichts Neues liegt."))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.system(size: 11)).foregroundStyle(Tone.inkSoft)
@@ -77,9 +77,9 @@ struct AboutCard: View {
                         Text(part.bytes.asSize).monospacedDigit().fixedSize()
                     }
                 }
-                Text([peek.others > 0 ? "\(peek.others.counted("weiterer Eintrag", "weitere Einträge"))" : nil, "\(peek.files.counted("Datei", "Dateien")) insgesamt"].compactMap { $0 }.joined(separator: ", "))
+                Text([peek.others > 0 ? "\(peek.others.counted(L("more item", "weiterer Eintrag"), L("more items", "weitere Einträge")))" : nil, L("\(peek.files.counted(L("file", "Datei"), L("files", "Dateien"))) in total", "\(peek.files.counted(L("file", "Datei"), L("files", "Dateien"))) insgesamt")].compactMap { $0 }.joined(separator: ", "))
                     .foregroundStyle(Tone.inkSoft)
-            } else { Text("Inhalt wird gelesen …").foregroundStyle(Tone.inkSoft) }
+            } else { Text(L("Reading contents…", "Inhalt wird gelesen …")).foregroundStyle(Tone.inkSoft) }
         }
         .font(.system(size: 11)).foregroundStyle(Tone.ink)
         .padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Tone.accent.opacity(0.08), in: .rect(cornerRadius: 9))

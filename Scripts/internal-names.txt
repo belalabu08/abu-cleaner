@@ -1,0 +1,64 @@
+bereich
+suche
+läuft
+verlauf.json
+Application Support/\($0)/verlauf.json
+--netz
+--einstellungen
+--sprache
+--frei
+--ohne-zugriff
+schwach
+mittel
+gut
+Wie macOS
+Hell
+Dunkel
+mitteilungen
+eigene
+ganz
+darüber
+offen
+untersuchung
+filme
+bilder
+dokumente
+kopie
+tag-\(Int(entry.date.timeIntervalSince1970 / 86_400))
+Videos
+Pictures/Fotos-Mediathek.photoslibrary
+sprache
+--ansehen
+.neu
+18989B1D-99B5-455B-841C-AB7C74E4DDFC
+cacaf262-9370-4615-a13b-9f5539da4c0a
+AbuCleaner.Fenster
+Programmdaten
+Lokale Programmdaten
+Programmordner
+Startmenü
+absturz
+autostart
+beispiel
+doppeltes
+einführung
+einstellungen.json
+einstellungen-{kept}.json
+en
+en-US
+fehler
+fotos
+nuget-pakete
+ordner
+papierkorb
+programme
+rundgang
+speicher
+untersuchen
+verlauf
+voll
+übersicht
+tag-{entry.Date:yyyy-MM-dd}
+mp3 m4a wav aif aiff flac ogg opus wma aac caf mid flp als band logicx musiclibrary
+kopie|copy|\(\d+\)$| \d$
+en_US

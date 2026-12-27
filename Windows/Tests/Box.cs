@@ -19,7 +19,7 @@ static class Check
     public static void Refuses(Refusal refusal, string what, Action body, [CallerLineNumber] int line = 0)
     {
         try { body(); Expect(false, $"{what}: wurde erlaubt", line); }
-        catch (RefusalException error) { Expect(error.Reason == refusal, $"{what}: {error.Reason}", line); }
+        catch (RefusalException error) { Expect(error.Refusal == refusal, $"{what}: {error.Refusal}", line); }
     }
     public static void Section(string title, Action<Box> body)
     {
@@ -65,7 +65,7 @@ sealed partial class Box : IDisposable
 
     public InstalledApp App(string name, string? key = null, string maker = "", string? folder = null, bool forAll = false)
     {
-        folder ??= At($"Programme/{name}");
+        folder ??= At($"Program Files/{name}");
         Directory.CreateDirectory(folder);
         System.IO.File.WriteAllText(Path.Combine(folder, name + ".exe"), "x");
         System.IO.File.WriteAllText(Path.Combine(folder, "unins000.exe"), "x");

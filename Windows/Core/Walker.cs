@@ -3,12 +3,12 @@ namespace AbuCleaner.Core;
 /// <summary>Fortschritt eines laufenden Suchlaufs. Die Oberfläche liest ihn regelmäßig ab.</summary>
 public sealed class ScanMeter
 {
-    public readonly record struct Snapshot(int Files, long Bytes, string Location, string Phase, double? Fraction);
+    public readonly record struct Snapshot(int Files, long Bytes, string Location, Phrase? Phase, double? Fraction);
     private readonly Lock gate = new();
-    private Snapshot state = new(0, 0, "", "", null);
+    private Snapshot state = new(0, 0, "", null, null);
     public Snapshot Now { get { lock (gate) return state; } }
     public void Update(Func<Snapshot, Snapshot> change) { lock (gate) state = change(state); }
-    public void Phase(string phase) => Update(now => now with { Phase = phase });
+    public void Phase(Phrase phase) => Update(now => now with { Phase = phase });
     public void Add(int files, long bytes, string location) => Update(now => now with { Files = now.Files + files, Bytes = now.Bytes + bytes, Location = location });
 }
 

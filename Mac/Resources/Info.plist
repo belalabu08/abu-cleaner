@@ -8,21 +8,22 @@
 	<key>CFBundleExecutable</key><string>AbuCleaner</string>
 	<key>CFBundleIconFile</key><string>AbuCleaner</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>2.1</string>
-	<key>CFBundleVersion</key><string>3</string>
+	<key>CFBundleShortVersionString</key><string>2.2</string>
+	<key>CFBundleVersion</key><string>4</string>
 	<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
-	<key>CFBundleDevelopmentRegion</key><string>de</string>
-	<key>CFBundleLocalizations</key><array><string>de</string></array>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key><true/>
-	<key>NSDesktopFolderUsageDescription</key><string>Abu Cleaner misst Dateigrößen und sucht dort nach großen oder doppelten Dateien, wenn du eine Suche startest.</string>
-	<key>NSDocumentsFolderUsageDescription</key><string>Abu Cleaner misst Dateigrößen und sucht dort nach großen oder doppelten Dateien, wenn du eine Suche startest.</string>
-	<key>NSDownloadsFolderUsageDescription</key><string>Abu Cleaner sucht dort nach alten Installationsdateien und großen oder doppelten Dateien, wenn du eine Suche startest.</string>
-	<key>NSRemovableVolumesUsageDescription</key><string>Abu Cleaner durchsucht das Laufwerk, das du ausgewählt hast.</string>
-	<key>NSNetworkVolumesUsageDescription</key><string>Abu Cleaner durchsucht das Laufwerk, das du ausgewählt hast.</string>
-	<key>NSAppDataUsageDescription</key><string>Abu Cleaner sucht nach Dateien, die zu einem Programm gehören, das du entfernen möchtest.</string>
-	<key>NSAppBundlesUsageDescription</key><string>Abu Cleaner legt Programme in den Papierkorb, die du ausdrücklich dafür ausgewählt hast.</string>
+	<key>NSDesktopFolderUsageDescription</key><string>Abu Cleaner measures file sizes and looks for large or duplicate files there when you start a scan.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>Abu Cleaner measures file sizes and looks for large or duplicate files there when you start a scan.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>Abu Cleaner looks there for old installers and large or duplicate files when you start a scan.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>Abu Cleaner scans the drive you selected.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>Abu Cleaner scans the drive you selected.</string>
+	<key>NSAppDataUsageDescription</key><string>Abu Cleaner looks for files that belong to an app you want to remove.</string>
+	<key>NSAppleEventsUsageDescription</key><string>Abu Cleaner asks Finder to move apps that need an administrator password. Finder shows the password prompt itself.</string>
+	<key>NSAppBundlesUsageDescription</key><string>Abu Cleaner moves apps to the Trash that you explicitly selected.</string>
 	<key>CFBundleURLTypes</key>
 	<array><dict>
 		<key>CFBundleURLName</key><string>app.abucleaner.mac</string>
@@ -30,19 +31,19 @@
 	</dict></array>
 	<key>CFBundleDocumentTypes</key>
 	<array><dict>
-		<key>CFBundleTypeName</key><string>Dateien und Ordner</string>
+		<key>CFBundleTypeName</key><string>Files and folders</string>
 		<key>CFBundleTypeRole</key><string>Viewer</string>
 		<key>LSHandlerRank</key><string>None</string>
 		<key>LSItemContentTypes</key><array><string>public.folder</string><string>public.data</string><string>com.apple.application-bundle</string></array>
 	</dict></array>
 	<key>NSServices</key>
 	<array><dict>
-		<key>NSMenuItem</key><dict><key>default</key><string>Mit Abu Cleaner ansehen</string></dict>
+		<key>NSMenuItem</key><dict><key>default</key><string>View with Abu Cleaner</string></dict>
 		<key>NSMessage</key><string>inspectFiles</string>
 		<key>NSPortName</key><string>Abu Cleaner</string>
 		<key>NSSendFileTypes</key><array><string>public.item</string></array>
 		<key>NSRequiredContext</key><dict/>
-		<key>NSServiceDescription</key><string>Zeigt Größe und passende Aktionen. Dabei wird nichts verändert.</string>
+		<key>NSServiceDescription</key><string>Shows size and matching actions. Nothing is changed.</string>
 	</dict></array>
 </dict>
 </plist>

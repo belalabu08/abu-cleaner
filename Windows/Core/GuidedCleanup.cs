@@ -4,7 +4,7 @@ namespace AbuCleaner.Core;
 public enum CleanMode { Quick, Thorough }
 
 /// <summary>Entweder ein Schritt in den Papierkorb, der sich zurückholen lässt, oder ein Objekt, das schon dort liegt und endgültig gelöscht wird.</summary>
-public sealed record GuidedItem(RemovalItem? Move, TrashItem? Delete, string Title, string? Note, bool Preselected)
+public sealed record GuidedItem(RemovalItem? Move, TrashItem? Delete, Phrase Title, Phrase? Note, bool Preselected)
 {
     public string Path => Move?.Path ?? Delete!.Path;
     public long Bytes => Move?.Bytes ?? Delete!.Bytes;
@@ -16,14 +16,14 @@ public static class GuidedKinds
 {
     public static string Title(this GuidedKind kind) => kind switch
     {
-        GuidedKind.Caches => "Zwischenspeicher", GuidedKind.Logs => "Protokolle", GuidedKind.Temporary => "Temporäre Dateien", GuidedKind.Partials => "Abgebrochene Downloads",
-        GuidedKind.Developer => "Entwicklerdaten", GuidedKind.Startup => "Autostart-Reste", GuidedKind.Installers => "Alte Installer", GuidedKind.Duplicates => "Doppelte Dateien", _ => "Papierkorb",
+        GuidedKind.Caches => L("Caches", "Zwischenspeicher"), GuidedKind.Logs => L("Logs", "Protokolle"), GuidedKind.Temporary => L("Temporary files", "Temporäre Dateien"), GuidedKind.Partials => L("Unfinished downloads", "Abgebrochene Downloads"),
+        GuidedKind.Developer => L("Developer files", "Entwicklerdaten"), GuidedKind.Startup => L("Startup leftovers", "Autostart-Reste"), GuidedKind.Installers => L("Old installers", "Alte Installer"), GuidedKind.Duplicates => L("Duplicate files", "Doppelte Dateien"), _ => L("Recycle Bin", "Papierkorb"),
     };
     public static string Text(this GuidedKind kind) => kind switch
     {
-        GuidedKind.Caches => "Legen Programme selbst neu an", GuidedKind.Logs => "Alte Aufzeichnungen", GuidedKind.Temporary => "Seit einer Woche unberührt",
-        GuidedKind.Partials => "Seit einer Woche unfertig", GuidedKind.Developer => "Werden neu geladen, das kann dauern", GuidedKind.Startup => "Das Programm dazu fehlt",
-        GuidedKind.Installers => "In „Downloads“, älter als zwei Wochen", GuidedKind.Duplicates => "Eine Fassung bleibt immer", _ => "Lässt sich danach nicht zurückholen",
+        GuidedKind.Caches => L("Apps recreate these themselves", "Legen Programme selbst neu an"), GuidedKind.Logs => L("Old records", "Alte Aufzeichnungen"), GuidedKind.Temporary => L("Untouched for a week", "Seit einer Woche unberührt"),
+        GuidedKind.Partials => L("Unfinished for a week", "Seit einer Woche unfertig"), GuidedKind.Developer => L("Will be downloaded again, which can take a while", "Werden neu geladen, das kann dauern"), GuidedKind.Startup => L("Their app is gone", "Das Programm dazu fehlt"),
+        GuidedKind.Installers => L("In “Downloads”, older than two weeks", "In „Downloads“, älter als zwei Wochen"), GuidedKind.Duplicates => L("One copy always stays", "Eine Fassung bleibt immer"), _ => L("Can’t be restored afterwards", "Lässt sich danach nicht zurückholen"),
     };
     public static GuidedKind Of(CleanupKind kind) => kind switch
     {
@@ -65,7 +65,7 @@ public sealed class GuidedScanner(Places places, IRegistry registry)
         var lists = new Dictionary<GuidedKind, List<GuidedItem>>();
         void Put(GuidedKind kind, GuidedItem item) { if (!lists.TryGetValue(kind, out var list)) lists[kind] = list = []; list.Add(item); }
 
-        meter.Phase("Überflüssige Dateien suchen");
+        meter.Phase(P("Looking for unneeded files", "Überflüssige Dateien suchen"));
         var quick = mode == CleanMode.Quick;
         var scanner = new CleanupScanner(places)
         {
@@ -82,13 +82,13 @@ public sealed class GuidedScanner(Places places, IRegistry registry)
             var removal = new RemovalItem { Path = item.Path, Title = item.Kind.Label(item.Title), Bytes = item.Bytes, Scope = RemovalScope.Cleanup, Stamp = item.Stamp, Risk = item.Risk, About = Explanation.Of(item) };
             // Die Testbrowser kämen nicht von selbst zurück.
             var isDelicate = item.RuleId == "ms-playwright";
-            Put(GuidedKinds.Of(item.Kind), new(removal, null, item.Title, isDelicate ? "Kommt erst nach „npx playwright install“ zurück." : null, item.Kind != CleanupKind.Installers && !isDelicate));
+            Put(GuidedKinds.Of(item.Kind), new(removal, null, item.Title, isDelicate ? P("Only comes back after “npx playwright install”.", "Kommt erst nach „npx playwright install“ zurück.") : null, item.Kind != CleanupKind.Installers && !isDelicate));
         }
 
         if (scanner.IsLate) result.IsPartial = true;
         else
         {
-            meter.Phase("Papierkorb ansehen");
+            meter.Phase(P("Checking the Recycle Bin", "Papierkorb ansehen"));
             var trash = new RecycleBin(places).Contents(cancel);
             result.TrashIsReadable = trash is not null;
             foreach (var item in trash ?? []) Put(GuidedKind.Trash, new(null, item, item.Name, null, false));
@@ -111,13 +111,14 @@ public sealed class GuidedScanner(Places places, IRegistry registry)
         return result;
     }
 
+    public static Phrase LoginItem(string owner) => P($"Login item: {owner}", $"Autostart: {owner}");
     public static RemovalItem? Orphan(StartupItem item)
     {
         var stamp = item.File is { } file ? FileStamp.Of(file) : null;
         if (item.File is not null && stamp is null) return null;
         return new RemovalItem
         {
-            Path = item.Id, Title = $"Autostart: {item.Owner}", Bytes = stamp?.Size ?? 0, Scope = RemovalScope.Startup, Stamp = stamp, Risk = Risk.Low, Startup = item,
+            Path = item.Id, Title = LoginItem(item.Owner), Bytes = stamp?.Size ?? 0, Scope = RemovalScope.Startup, Stamp = stamp, Risk = Risk.Low, Startup = item,
             About = Explanation.Orphan(item.Owner, item.Program),
         };
     }
@@ -134,7 +135,7 @@ public sealed class GuidedScanner(Places places, IRegistry registry)
             {
                 Path = file.Path, Title = file.Name, Bytes = file.Bytes, Scope = RemovalScope.PersonalFile, Stamp = file.Stamp, Twin = group.Keeper, Risk = Risk.Low,
                 About = Explanation.File(places, file.Path, false, Path.GetFileName(group.Keeper)),
-            }, null, file.Name, $"Bleibt erhalten: {places.Short(group.Keeper)}", false);
+            }, null, file.Name, Both(() => L($"Stays: {places.Short(group.Keeper)}", $"Bleibt erhalten: {places.Short(group.Keeper)}")), false);
         }
     }
 }
@@ -151,7 +152,7 @@ public sealed class GuidedCleaner(Places places, RemovalService service, TrashEm
             if (item.Move is not { } removal) continue;
             // Zwischen Suche und Bestätigung kann ein Programm gestartet worden sein.
             if (removal.Scope == RemovalScope.Cleanup && CleanupScanner.UserNow(removal.Path, places, running) is { } app)
-                started.Add(new(removal, $"{app} läuft inzwischen und benutzt diese Daten vielleicht.", false));
+                started.Add(new(removal, P($"{app} has started running and may be using this data.", $"{app} läuft inzwischen und benutzt diese Daten vielleicht."), false));
             else moves.Add(removal);
         }
         var report = service.Remove(moves, done => meter.Update(now => now with { Files = done }), cancel);

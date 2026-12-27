@@ -8,9 +8,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Windows-Aufrufe stehen hinter OperatingSystem.IsWindows() oder laufen nur dort. -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
-    <NeutralLanguage>de</NeutralLanguage>
-    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
-    <Version>1.1.0</Version>
+    <NeutralLanguage>en</NeutralLanguage>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Version>1.2.0</Version>
     <Product>Abu Cleaner</Product>
     <Company>Abu Cleaner</Company>
     <Copyright></Copyright>
@@ -24,4 +24,6 @@
     <BaseOutputPath Condition="'$(ABU_BUILD)' != ''">$(ABU_BUILD)/bin/$(MSBuildProjectName)/</BaseOutputPath>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
   </PropertyGroup>
+  <!-- L("English", "Deutsch") und P(…) gelten überall ohne Vorsatz. -->
+  <ItemGroup><Using Include="AbuCleaner.Core.Texts" Static="true" /></ItemGroup>
 </Project>

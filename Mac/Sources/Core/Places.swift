@@ -59,6 +59,6 @@ extension URL {
 
 extension Places {
     /// Ordner im Benutzerordner so, wie der Finder sie auf einem deutschen Mac nennt.
-    static let finderNames = ["Documents": "Dokumente", "Desktop": "Schreibtisch", "Pictures": "Bilder", "Movies": "Filme", "Music": "Musik",
-                              "Library": "Library (App-Daten)", ".Trash": "Papierkorb", "Applications": "Programme", "Public": "Öffentlich"]
+    static let finderNames: [String: Phrase] = ["Documents": P("Documents", "Dokumente"), "Desktop": P("Desktop", "Schreibtisch"), "Pictures": P("Pictures", "Bilder"), "Movies": P("Movies", "Filme"), "Music": P("Music", "Musik"),
+                              "Library": P("Library (app data)", "Library (App-Daten)"), ".Trash": P("Trash", "Papierkorb"), "Applications": P("Applications", "Programme"), "Public": P("Public", "Öffentlich")]
 }

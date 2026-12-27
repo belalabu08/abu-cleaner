@@ -16,7 +16,7 @@ struct Sidebar: View {
     /// Der einfache Modus lässt Bereiche weg, deren Arbeit „Bereinigen“ übernimmt oder die Fachwissen brauchen.
     /// Wer über einen Vorschlag dort landet, sieht den Bereich trotzdem.
     private var sections: [Section] {
-        [Section(title: nil, screens: [.overview, .guide]), Section(title: "Platz finden", screens: [.storage, .duplicates, .apps]),
+        [Section(title: nil, screens: [.overview, .guide]), Section(title: L("Find space", "Platz finden"), screens: [.storage, .duplicates, .apps]),
          Section(title: "Mac", screens: [.care, .history])].map { section in
             Section(title: section.title, screens: section.screens.filter { !model.settings.simpleMode || $0 == model.screen || $0 != .care })
         }
@@ -101,7 +101,7 @@ struct Sidebar: View {
             HStack(spacing: 10) {
                 Image(systemName: model.hasFullAccess ? "gearshape" : "lock.shield").frame(width: 20)
                     .foregroundStyle(model.hasFullAccess ? .white.opacity(0.72) : Tone.glow)
-                Text(model.hasFullAccess ? "Einstellungen" : "Zugriff erlauben").foregroundStyle(.white.opacity(0.86))
+                Text(model.hasFullAccess ? L("Settings", "Einstellungen") : L("Allow access", "Zugriff erlauben")).foregroundStyle(.white.opacity(0.86))
                 Spacer(minLength: 0)
                 if model.places.isDemo { Text("Demo").font(.system(size: 11, weight: .medium)).foregroundStyle(Tone.glow) }
             }
@@ -114,7 +114,7 @@ struct Sidebar: View {
 
     private enum Status: Equatable {
         case none, busy, found(Int64)
-        var text: String { switch self { case .none: ""; case .busy: "sucht gerade"; case .found(let bytes): "\(bytes.asSize) gefunden" } }
+        var text: String { switch self { case .none: ""; case .busy: L("scanning", "sucht gerade"); case .found(let bytes): L("found \(bytes.asSize)", "\(bytes.asSize) gefunden") } }
     }
 
     /// Nur Gemessenes. Ohne Suche steht hier nichts.
@@ -145,7 +145,7 @@ private struct SpaceCard: View {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(volume.available.asSize).font(.display(15)).monospacedDigit().foregroundStyle(.white)
-                        Text("frei").font(.system(size: 12)).foregroundStyle(.white.opacity(0.72))
+                        Text(L("free", "frei")).font(.system(size: 12)).foregroundStyle(.white.opacity(0.72))
                         Spacer(minLength: 0)
                     }
                     GeometryReader { area in
@@ -163,8 +163,8 @@ private struct SpaceCard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(PressStyle()).onHover { isHovered = $0 }.animation(Motion.quick, value: isHovered)
-            .help("\(volume.used.asSize) von \(volume.total.asSize) belegt")
-            .accessibilityLabel("\(volume.available.asSize) frei von \(volume.total.asSize)")
+            .help(L("\(volume.used.asSize) of \(volume.total.asSize) used", "\(volume.used.asSize) von \(volume.total.asSize) belegt"))
+            .accessibilityLabel(L("\(volume.available.asSize) free of \(volume.total.asSize)", "\(volume.available.asSize) frei von \(volume.total.asSize)"))
         }
     }
 }

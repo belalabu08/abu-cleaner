@@ -9,23 +9,23 @@ struct Guide: Identifiable {
     var command: String?
     var link: (title: String, address: String)?
 
-    static let all: [Guide] = [
-        Guide(id: "disk", title: "Laufwerk prüfen",
-              reason: "Sichere vorher offene Dokumente.",
-              steps: ["Links dein Laufwerk wählen.", "Auf „Erste Hilfe“ klicken."],
-              link: ("Öffnen", "file:///System/Applications/Utilities/Disk%20Utility.app")),
-        Guide(id: "dns", title: "Internetadressen ganz zurücksetzen",
-              reason: "Braucht dein Passwort, deshalb im Terminal.",
-              steps: ["Befehl kopieren und im Terminal einfügen.", "Passwort eingeben. Es bleibt unsichtbar."],
+    static var all: [Guide] { [
+        Guide(id: "disk", title: L("Check your drive", "Laufwerk prüfen"),
+              reason: L("Save any open documents first.", "Sichere vorher offene Dokumente."),
+              steps: [L("Select your drive on the left.", "Links dein Laufwerk wählen."), L("Click “First Aid”.", "Auf „Erste Hilfe“ klicken.")],
+              link: (L("Open", "Öffnen"), "file:///System/Applications/Utilities/Disk%20Utility.app")),
+        Guide(id: "dns", title: L("Fully reset internet addresses", "Internetadressen ganz zurücksetzen"),
+              reason: L("Needs your password, so it runs in Terminal.", "Braucht dein Passwort, deshalb im Terminal."),
+              steps: [L("Copy the command and paste it into Terminal.", "Befehl kopieren und im Terminal einfügen."), L("Type your password. It stays invisible.", "Passwort eingeben. Es bleibt unsichtbar.")],
               command: "sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder"),
-        Guide(id: "backup", title: "Alte iPhone-Backups entfernen",
-              reason: "Backups können unersetzlich sein.",
-              steps: ["iPhone verbinden und im Finder wählen.", "„Allgemein“ > „Backups verwalten“.", "Nur löschen, was du sicher nicht brauchst."]),
-        Guide(id: "storage", title: "Vorschläge von macOS",
-              reason: "macOS kann Fotos und Dokumente nach iCloud auslagern.",
-              steps: ["Empfehlungen ansehen und einzeln entscheiden."],
-              link: ("Öffnen", "x-apple.systempreferences:com.apple.settings.Storage")),
-    ]
+        Guide(id: "backup", title: L("Remove old iPhone backups", "Alte iPhone-Backups entfernen"),
+              reason: L("Backups can be irreplaceable.", "Backups können unersetzlich sein."),
+              steps: [L("Connect your iPhone and select it in Finder.", "iPhone verbinden und im Finder wählen."), L("“General” > “Manage Backups”.", "„Allgemein“ > „Backups verwalten“."), L("Only delete what you’re sure you don’t need.", "Nur löschen, was du sicher nicht brauchst.")]),
+        Guide(id: "storage", title: L("Suggestions from macOS", "Vorschläge von macOS"),
+              reason: L("macOS can move photos and documents to iCloud.", "macOS kann Fotos und Dokumente nach iCloud auslagern."),
+              steps: [L("Look through the recommendations and decide one by one.", "Empfehlungen ansehen und einzeln entscheiden.")],
+              link: (L("Open", "Öffnen"), "x-apple.systempreferences:com.apple.settings.Storage")),
+    ] }
 }
 
 struct CareScreen: View {
@@ -37,24 +37,24 @@ struct CareScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(title: "Wartung", text: "Kleine Hilfen, wenn etwas hakt") {}
+            ScreenHeader(title: L("Maintenance", "Wartung"), text: L("Quick fixes when something’s stuck", "Kleine Hilfen, wenn etwas hakt")) {}
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    section(1, "Platz schaffen") {
+                    section(1, L("Free up space", "Platz schaffen")) {
                         trashRow
                         RowDivider()
-                        place("hourglass", "Temporäre Dateien", "Seit einer Woche unberührt", "Ansehen") {
+                        place("hourglass", L("Temporary files", "Temporäre Dateien"), L("Untouched for a week", "Seit einer Woche unberührt"), L("Review", "Ansehen")) {
                             model.screen = .cleanup
                             if model.cleanup.state == .idle { model.scanCleanup() }
                         }
                     }
-                    section(2, "Probleme lösen") {
+                    section(2, L("Fix problems", "Probleme lösen")) {
                         ForEach(MaintenanceTask.all) { task in
                             if task.id != MaintenanceTask.all.first?.id { RowDivider() }
                             row(task)
                         }
                     }
-                    section(3, "Anleitungen") {
+                    section(3, L("Step-by-step guides", "Anleitungen")) {
                         ForEach(guides) { guide in
                             if guide.id != guides.first?.id { RowDivider() }
                             guideRow(guide)
@@ -66,10 +66,10 @@ struct CareScreen: View {
             .softEdges()
         }
         .onAppear { model.loadTrash() }
-        .confirmationDialog(pending.map { "\($0.title)?" } ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+        .confirmationDialog(pending.map { "\($0.title.text)?" } ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                             titleVisibility: .visible, presenting: pending) { task in
-            Button(task.button) { run(task) }
-            Button("Abbrechen", role: .cancel) {}
+            Button(task.button.text) { run(task) }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { Text($0.effect) }
     }
 
@@ -78,20 +78,20 @@ struct CareScreen: View {
 
     @ViewBuilder private var trashRow: some View {
         if let trash = model.trash {
-            place("trash", "Papierkorb leeren",
-                  trash.isEmpty ? "Leer" : "\(trash.count.counted("Objekt", "Objekte")) · \(trash.reduce(0) { $0 + $1.bytes }.asSize)",
-                  "Ansehen", risk: trash.isEmpty ? nil : .high, enabled: !trash.isEmpty) { model.reviewTrash() }
+            place("trash", L("Empty Trash", "Papierkorb leeren"),
+                  trash.isEmpty ? L("Empty", "Leer") : "\(trash.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(trash.reduce(0) { $0 + $1.bytes }.asSize)",
+                  L("Review", "Ansehen"), risk: trash.isEmpty ? nil : .high, enabled: !trash.isEmpty) { model.reviewTrash() }
         } else {
-            place("trash", "Papierkorb leeren", model.trashIsKnown
-                  ? "Zugriff fehlt, bitte im Finder leeren" : "Wird gelesen …",
-                  "Im Finder", enabled: model.trashIsKnown) { model.openTrash() }
+            place("trash", L("Empty Trash", "Papierkorb leeren"), model.trashIsKnown
+                  ? L("No access, please empty it in Finder", "Zugriff fehlt, bitte im Finder leeren") : L("Reading…", "Wird gelesen …"),
+                  L("In Finder", "Im Finder"), enabled: model.trashIsKnown) { model.openTrash() }
         }
     }
 
     private func place(_ symbol: String, _ title: String, _ text: String, _ button: String, risk: Risk? = nil, enabled: Bool = true,
                        _ action: @escaping () -> Void) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Tone.accent).frame(width: 24)
+            Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Tone.accent).frame(width: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 10) {
                     Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink)
@@ -115,22 +115,22 @@ struct CareScreen: View {
 
     private func row(_ task: MaintenanceTask) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: task.symbol).font(.system(size: 16)).foregroundStyle(Tone.accent).frame(width: 24)
+            Image(systemName: task.symbol).font(.system(size: 16)).foregroundStyle(Tone.accent).frame(width: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink)
                 Text(task.purpose).font(.system(size: 12)).foregroundStyle(Tone.inkSoft)
                 if case .failed(let reason) = outcomes[task.id] {
-                    Text("Hat nicht geklappt: \(reason)").font(.system(size: 12)).foregroundStyle(Tone.alert)
+                    Text(L("That didn’t work: \(reason)", "Hat nicht geklappt: \(reason)")).font(.system(size: 12)).foregroundStyle(Tone.alert)
                 }
             }
             Spacer()
             if outcomes[task.id] == .done {
-                Label(model.places.isDemo ? "Nur simuliert" : "Erledigt", systemImage: "checkmark")
+                Label(model.places.isDemo ? L("Simulated only", "Nur simuliert") : L("Done", "Erledigt"), systemImage: "checkmark")
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(Tone.accent)
             }
             if outcomes[task.id] == .running { ProgressView().controlSize(.small) }
-            Button(task.button) { pending = task }.buttonStyle(SideButtonStyle()).disabled(outcomes[task.id] == .running)
-                .accessibilityLabel("\(task.title): \(task.button)")
+            Button(task.button.text) { pending = task }.buttonStyle(SideButtonStyle()).disabled(outcomes[task.id] == .running)
+                .accessibilityLabel("\(task.title.text): \(task.button.text)")
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -160,7 +160,7 @@ struct CareScreen: View {
                     HStack {
                         Text(command).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).foregroundStyle(Tone.ink)
                         Spacer()
-                        Button(copied == guide.id ? "Kopiert" : "Kopieren") {
+                        Button(copied == guide.id ? L("Copied", "Kopiert") : L("Copy", "Kopieren")) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(command, forType: .string)
                             copied = guide.id

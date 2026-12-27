@@ -16,7 +16,7 @@ public sealed partial class DuplicateScanner(Places places)
 
     public DuplicateResult Scan(string root, long minimum, ScanMeter meter, CancellationToken cancel = default)
     {
-        meter.Phase("Dateien erfassen");
+        meter.Phase(P("Listing files", "Dateien erfassen"));
         var bySize = new Dictionary<long, List<(string Path, FileFacts Facts)>>();
         var seen = new HashSet<(ulong, ulong)>();
         var unreadable = new PersonalFileFinder(places).Files(root, Math.Max(1, minimum), SkippedFolders, meter, (path, facts) =>
@@ -29,7 +29,7 @@ public sealed partial class DuplicateScanner(Places places)
 
         var candidates = bySize.Where(pair => pair.Value.Count > 1).OrderByDescending(pair => pair.Key).ToList();
         double total = candidates.Sum(pair => (double)pair.Key * pair.Value.Count), done = 0;
-        meter.Update(now => now with { Phase = "Inhalte vergleichen", Fraction = 0 });
+        meter.Update(now => now with { Phase = P("Comparing contents", "Inhalte vergleichen"), Fraction = 0 });
         var groups = new List<DuplicateGroup>();
         foreach (var (size, files) in candidates)
         {

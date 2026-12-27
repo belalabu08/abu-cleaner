@@ -34,7 +34,7 @@ private struct MapLevel {
         let small = entries.dropFirst(shown.count), others = small.reduce(rest) { $0 + $1.bytes }
         self.folder = folder; self.entries = entries; self.rest = rest
         strata = shown.map { Stratum(id: $0.id, title: $0.title, bytes: $0.bytes, color: $0.color) }
-            + (others > 0 ? [Stratum(id: Self.restID, title: small.isEmpty ? "Kleine Dateien" : "Alles Kleinere", bytes: others, color: Tone.rest)] : [])
+            + (others > 0 ? [Stratum(id: Self.restID, title: small.isEmpty ? L("Small files", "Kleine Dateien") : L("Everything smaller", "Alles Kleinere"), bytes: others, color: Tone.rest)] : [])
     }
 
     /// Jeder Bereich behält seine Farbe aus der Übersicht, egal wie tief man hineingeht.
@@ -72,7 +72,7 @@ struct FolderList: View {
                 if let level, !level.entries.isEmpty || level.rest > 0 { list(level).frame(width: 312) }
             }
             if folder.url.path == model.places.library.path || folder.url.path.hasPrefix(model.places.library.path + "/") {
-                Notice(text: "Hier liegen App-Daten. Bitte nichts von Hand löschen.")
+                Notice(text: L("Apps keep their data here. Please don’t delete anything by hand.", "Hier liegen App-Daten. Bitte nichts von Hand löschen."))
             }
         }
         .padding(.horizontal, 32).padding(.bottom, 28)
@@ -110,11 +110,11 @@ struct FolderList: View {
     private func stage(_ trail: [FolderNode]) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: Self.gap) {
-                if let volume { figure(volume.available, "frei").frame(width: Self.columnWidth + 24, alignment: .leading).padding(.trailing, -24) }
+                if let volume { figure(volume.available, L("free", "frei")).frame(width: Self.columnWidth + 24, alignment: .leading).padding(.trailing, -24) }
                 path(trail)
             }
             HStack(spacing: Self.gap) {
-                if let volume { VesselView(strata: column(trail, volume), capacity: volume.total, key: "ganz").frame(width: Self.columnWidth).help("\(volume.used.asSize) von \(volume.total.asSize) belegt") }
+                if let volume { VesselView(strata: column(trail, volume), capacity: volume.total, key: "ganz").frame(width: Self.columnWidth).help(L("\(volume.used.asSize) of \(volume.total.asSize) used", "\(volume.used.asSize) von \(volume.total.asSize) belegt")) }
                 if let level {
                     VesselView(strata: level.strata, showsNames: true, key: level.folder.url.path, origin: origin,
                                // Kleine Einträge haben keine eigene Schicht, dann leuchtet die gemeinsame.
@@ -123,7 +123,7 @@ struct FolderList: View {
             }
             .frame(maxHeight: .infinity)
             HStack(spacing: Self.gap) {
-                if let volume { figure(volume.used, "belegt").frame(width: Self.columnWidth + 24, alignment: .leading).padding(.trailing, -24) }
+                if let volume { figure(volume.used, L("used", "belegt")).frame(width: Self.columnWidth + 24, alignment: .leading).padding(.trailing, -24) }
                 if let level {
                     let shown = shown(level)
                     VStack(alignment: .leading, spacing: 1) {
@@ -157,7 +157,7 @@ struct FolderList: View {
         let open = min(volume.used, trail.last!.bytes), before = min(above, volume.used - open)
         return [Stratum(id: "darüber", title: "", bytes: before, color: Tone.bar, style: .sea),
                 Stratum(id: "offen", title: friendlyName(trail.last!.url, home: model.places.home), bytes: open, color: Tone.glow, style: .beam),
-                Stratum(id: "darunter", title: "Übriges", bytes: volume.used - open - before, color: Tone.bar, style: .sea)]
+                Stratum(id: "darunter", title: L("Other", "Übriges"), bytes: volume.used - open - before, color: Tone.bar, style: .sea)]
     }
 
     /// Der ganze Ordner oder das, worauf der Zeiger steht.
@@ -166,7 +166,7 @@ struct FolderList: View {
         func named(_ title: String, _ bytes: Int64) -> (Int64, String) { (bytes, "\(title) · \((Double(bytes) / Double(max(1, all))).asShare)") }
         if let entry = level.entries.first(where: { $0.id == hovered }) { return named(entry.title, entry.bytes) }
         if let rest = level.strata.first(where: { $0.id == hovered }) { return named(rest.title, rest.bytes) }
-        return (all, all == 0 ? "Dieser Ordner ist leer" : "in \(level.folder.files.counted("Datei", "Dateien"))")
+        return (all, all == 0 ? L("This folder is empty", "Dieser Ordner ist leer") : "in \(level.folder.files.counted(L("file", "Datei"), L("files", "Dateien")))")
     }
 
     /// Der ganze Weg, solange er passt. Sonst wird der Anfang zum Symbol und die Mitte fällt weg; beide Enden bleiben erreichbar.
@@ -184,7 +184,7 @@ struct FolderList: View {
         HStack(spacing: 6) {
             if trail.count > 1 {
                 Button { up(to: trail.count - 2) } label: { Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold)).frame(width: 28, height: 28).background(Tone.glass, in: .circle).contentShape(.circle) }
-                    .buttonStyle(PressStyle()).foregroundStyle(Tone.ink).help("Eine Ebene zurück").accessibilityLabel("Eine Ebene zurück").padding(.trailing, 4)
+                    .buttonStyle(PressStyle()).foregroundStyle(Tone.ink).help(L("Up one level", "Eine Ebene zurück")).accessibilityLabel(L("Up one level", "Eine Ebene zurück")).padding(.trailing, 4)
             }
             if start > 0 {
                 let root = trail[0].url, name = friendlyName(root, home: model.places.home)
@@ -225,7 +225,7 @@ struct FolderList: View {
             if level.rest >= 1000 {
                 if !level.entries.isEmpty { RowDivider() }
                 HStack {
-                    Text(level.entries.isEmpty ? "Nur kleine Dateien" : "Kleine Dateien")
+                    Text(level.entries.isEmpty ? L("Only small files", "Nur kleine Dateien") : L("Small files", "Kleine Dateien"))
                     Spacer()
                     Text(level.rest.asSize).monospacedDigit()
                 }
@@ -259,8 +259,8 @@ private struct FolderRow: View {
         .background { Rectangle().fill(Tone.accent.opacity(isHovered ? 0.09 : 0)) }.contentShape(.rect)
         .onTapGesture(perform: action)
         .contextMenu {
-            Button("Vorschau") { model.preview = entry.url }
-            Button("Im Finder zeigen") { model.reveal(entry.url) }
+            Button(L("Preview", "Vorschau")) { model.preview = entry.url }
+            Button(L("Show in Finder", "Im Finder zeigen")) { model.reveal(entry.url) }
         }
         .help(entry.title)
         .accessibilityElement(children: .contain).accessibilityLabel("\(entry.title), \(entry.bytes.asSize), \(share.asShare)")
@@ -281,7 +281,7 @@ struct KindStage: View {
                 .frame(width: 300)
             VStack(alignment: .leading, spacing: 3) {
                 Text(bytes.asSize).font(.display(36)).foregroundStyle(Tone.ink).lineLimit(1).contentTransition(.numericText(value: Double(bytes)))
-                Text(shown?.kind.title ?? "in \(kinds.reduce(0) { $0 + $1.files }.counted("Datei", "Dateien"))").font(.system(size: 13)).foregroundStyle(Tone.inkSoft)
+                Text(shown?.kind.title ?? "in \(kinds.reduce(0) { $0 + $1.files }.counted(L("file", "Datei"), L("files", "Dateien")))").font(.system(size: 13)).foregroundStyle(Tone.inkSoft)
             }
             Spacer(minLength: 0)
         }
@@ -293,6 +293,6 @@ struct KindStage: View {
 extension Double {
     var asShare: String {
         // Fast voll ist nicht voll: Auch oben steht nie eine Zahl, die der Rest widerlegt.
-        self > 0 && self < 0.01 ? "< 1 %" : self > 0.99 && self < 1 ? "> 99 %" : formatted(.percent.precision(.fractionLength(0)).locale(german))
+        self > 0 && self < 0.01 ? L("< 1%", "< 1 %") : self > 0.99 && self < 1 ? L("> 99%", "> 99 %") : formatted(.percent.precision(.fractionLength(0)).locale(Language.current.locale))
     }
 }

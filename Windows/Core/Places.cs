@@ -66,8 +66,8 @@ public sealed partial record Places
             Home = home, Local = local, Roaming = Path.Combine(data, "Roaming"), LocalLow = Path.Combine(data, "LocalLow"),
             Temporary = Path.Combine(local, "Temp"), Downloads = Path.Combine(home, "Downloads"), Desktop = Path.Combine(home, "Desktop"),
             Documents = Path.Combine(home, "Documents"), Pictures = Path.Combine(home, "Pictures"), Music = Path.Combine(home, "Music"),
-            Videos = Path.Combine(home, "Videos"), ProgramFolders = [Path.Combine(root, "Programme"), Path.Combine(local, "Programs")],
-            DemoBin = Path.Combine(root, "Papierkorb"),
+            Videos = Path.Combine(home, "Videos"), ProgramFolders = [Path.Combine(root, "Program Files"), Path.Combine(local, "Programs")],
+            DemoBin = Path.Combine(root, "Recycle Bin"),
         };
     }
 
@@ -83,23 +83,23 @@ public sealed partial record Places
     /// <summary>Pfad ohne den immer gleichen Anfang, mit den Ordnernamen aus dem Explorer.</summary>
     public string Short(string path)
     {
-        if (Fs.Same(path, Home)) return "Benutzerordner";
+        if (Fs.Same(path, Home)) return L("Home folder", "Benutzerordner");
         foreach (var (folder, name) in Named()) if (Fs.Same(path, folder)) return name;
         foreach (var (folder, name) in Named()) if (Fs.Relative(path, folder) is { } inside) return Path.Combine(name, inside);
         return Fs.Relative(path, Home) ?? path;
     }
 
     public string Name(string path) => Named().FirstOrDefault(known => Fs.Same(path, known.Folder)).Name
-        ?? (Fs.Same(path, Home) ? "Benutzerordner" : Path.GetFileName(path) is { Length: > 0 } name ? Friendly.GetValueOrDefault(name, name) : path);
+        ?? (Fs.Same(path, Home) ? L("Home folder", "Benutzerordner") : Path.GetFileName(path) is { Length: > 0 } name ? Friendly.GetValueOrDefault(name)?.Text ?? name : path);
 
     private IEnumerable<(string Folder, string Name)> Named() =>
-        [(Documents, "Dokumente"), (Desktop, "Desktop"), (Pictures, "Bilder"), (Videos, "Videos"), (Music, "Musik"), (Downloads, "Downloads"), (AppData, "AppData")];
+        [(Documents, L("Documents", "Dokumente")), (Desktop, "Desktop"), (Pictures, L("Pictures", "Bilder")), (Videos, "Videos"), (Music, L("Music", "Musik")), (Downloads, "Downloads"), (AppData, "AppData")];
 
-    /// <summary>Weitere Ordner so, wie der Explorer sie auf einem deutschen PC nennt.</summary>
-    private static readonly Dictionary<string, string> Friendly = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Weitere Ordner so, wie der Explorer sie nennt.</summary>
+    private static readonly Dictionary<string, Phrase> Friendly = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Saved Games"] = "Gespeicherte Spiele", ["Contacts"] = "Kontakte", ["Favorites"] = "Favoriten", ["Searches"] = "Suchvorgänge",
-        ["3D Objects"] = "3D-Objekte", ["Public"] = "Öffentlich", ["$Recycle.Bin"] = "Papierkorb",
+        ["Saved Games"] = P("Saved Games", "Gespeicherte Spiele"), ["Contacts"] = P("Contacts", "Kontakte"), ["Favorites"] = P("Favorites", "Favoriten"), ["Searches"] = P("Searches", "Suchvorgänge"),
+        ["3D Objects"] = P("3D Objects", "3D-Objekte"), ["Public"] = P("Public", "Öffentlich"), ["$Recycle.Bin"] = P("Recycle Bin", "Papierkorb"),
     };
 
     private static string? KnownFolder(Guid id)

@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace AbuCleaner.Core;
 
-public sealed record MaintenanceTask(string Id, string Title, string Purpose, string Effect, string Button, Action Run);
+public sealed record MaintenanceTask(string Id, Phrase Title, Phrase Purpose, Phrase Effect, Phrase Button, Action Run);
 
 /// <summary>Feste Schritte ohne Administratorrechte und ohne Eingaben von außen.</summary>
 public static class Maintenance
@@ -11,10 +11,10 @@ public static class Maintenance
 
     public static readonly IReadOnlyList<MaintenanceTask> All =
     [
-        new("dns", "Internetadressen auffrischen", "Website nicht gefunden?", "Verbindungen bleiben bestehen.", "Auffrischen", () => CommandRunner.Run([Tool("ipconfig.exe"), "/flushdns"])),
-        new("thumbnails", "Vorschaubilder erneuern", "Vorschaubilder fehlen oder sind falsch?", "Der Explorer startet kurz neu, die Bilder entstehen wieder.", "Erneuern", RenewThumbnails),
-        new("explorer", "Explorer neu starten", "Taskleiste oder Explorer hängt?", "Offene Ordnerfenster schließen, laufende Kopiervorgänge brechen ab.", "Neu starten", () => RestartExplorer(null)),
-        new("store", "Microsoft Store auffrischen", "Der Store lädt nicht?", "Apps und Käufe bleiben. Der Store öffnet sich danach.", "Auffrischen", () => CommandRunner.Run([Tool("wsreset.exe")], 90)),
+        new("dns", P("Refresh internet addresses", "Internetadressen auffrischen"), P("Website not found?", "Website nicht gefunden?"), P("Your connections stay up.", "Verbindungen bleiben bestehen."), P("Refresh", "Auffrischen"), () => CommandRunner.Run([Tool("ipconfig.exe"), "/flushdns"])),
+        new("thumbnails", P("Rebuild thumbnails", "Vorschaubilder erneuern"), P("Thumbnails missing or wrong?", "Vorschaubilder fehlen oder sind falsch?"), P("Explorer restarts briefly and the thumbnails are recreated.", "Der Explorer startet kurz neu, die Bilder entstehen wieder."), P("Rebuild", "Erneuern"), RenewThumbnails),
+        new("explorer", P("Restart Explorer", "Explorer neu starten"), P("Taskbar or Explorer stuck?", "Taskleiste oder Explorer hängt?"), P("Open folder windows will close and any copying in progress will stop.", "Offene Ordnerfenster schließen, laufende Kopiervorgänge brechen ab."), P("Restart", "Neu starten"), () => RestartExplorer(null)),
+        new("store", P("Refresh Microsoft Store", "Microsoft Store auffrischen"), P("Store won’t load?", "Der Store lädt nicht?"), P("Apps and purchases stay. The Store opens afterwards.", "Apps und Käufe bleiben. Der Store öffnet sich danach."), P("Refresh", "Auffrischen"), () => CommandRunner.Run([Tool("wsreset.exe")], 90)),
     ];
 
     /// <summary>Beendet nur den Explorer dieser Anmeldung. Windows startet ihn meist selbst wieder, sonst Abu Cleaner.</summary>
@@ -46,6 +46,6 @@ public static class Maintenance
                     try { File.Delete(file); gone++; break; } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Thread.Sleep(60); }
             }
         });
-        if (seen > 0 && gone == 0) throw new CommandFailure("Windows hat die Bilder gerade selbst benutzt. Versuch es gleich noch mal.", 0);
+        if (seen > 0 && gone == 0) throw new CommandFailure(P("Windows was using the thumbnails itself. Try again in a moment.", "Windows hat die Bilder gerade selbst benutzt. Versuch es gleich noch mal."), 0);
     }
 }

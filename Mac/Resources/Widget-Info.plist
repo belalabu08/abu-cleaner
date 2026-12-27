@@ -7,9 +7,10 @@
 	<key>CFBundleIdentifier</key><string>app.abucleaner.mac.widget</string>
 	<key>CFBundleExecutable</key><string>AbuCleanerWidget</string>
 	<key>CFBundlePackageType</key><string>XPC!</string>
-	<key>CFBundleShortVersionString</key><string>2.1</string>
-	<key>CFBundleVersion</key><string>3</string>
-	<key>CFBundleDevelopmentRegion</key><string>de</string>
+	<key>CFBundleShortVersionString</key><string>2.2</string>
+	<key>CFBundleVersion</key><string>4</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
 	<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>NSExtension</key>

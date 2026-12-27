@@ -15,13 +15,14 @@ enum LeftoverCertainty: Sendable { case exact, likely }
 
 struct Leftover: Identifiable, Hashable, Sendable {
     let url: URL
-    let area: String
+    let area: Phrase
     let bytes: Int64
     let certainty: LeftoverCertainty
     /// Kann Dokumente, Spielstände oder Datenbanken enthalten.
     let mayHoldUserData: Bool
     let stamp: FileStamp
     var id: URL { url }
+    func title(app: String) -> Phrase { P("\(app): \(area)", "\(app): \(area)") }
     var isSafeDefault: Bool { certainty == .exact && !mayHoldUserData }
 }
 
@@ -122,18 +123,18 @@ struct AppScanner: Sendable {
         return UUID(uuidString: host) != nil
     }
 
-    static func title(of area: String) -> String {
+    static func title(of area: String) -> Phrase {
         switch area {
-        case "Application Support": "Programmdaten"
-        case "Application Scripts": "Skripte"
-        case "Caches": "Zwischenspeicher"
-        case "Containers": "Geschützter Datenbereich"
-        case "Group Containers": "Gemeinsamer Datenbereich"
-        case "Cookies", "HTTPStorages", "WebKit": "Webdaten"
-        case "LaunchAgents": "Autostart"
-        case "Logs": "Protokolle"
-        case "Saved Application State": "Fensterzustand"
-        default: "Einstellungen"
+        case "Application Support": P("App data", "Programmdaten")
+        case "Application Scripts": P("Scripts", "Skripte")
+        case "Caches": P("Caches", "Zwischenspeicher")
+        case "Containers": P("Protected app data", "Geschützter Datenbereich")
+        case "Group Containers": P("Shared app data", "Gemeinsamer Datenbereich")
+        case "Cookies", "HTTPStorages", "WebKit": P("Web data", "Webdaten")
+        case "LaunchAgents": P("Startup", "Autostart")
+        case "Logs": P("Logs", "Protokolle")
+        case "Saved Application State": P("Window state", "Fensterzustand")
+        default: P("Settings", "Einstellungen")
         }
     }
 }

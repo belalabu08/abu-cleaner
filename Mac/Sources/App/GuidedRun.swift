@@ -2,12 +2,12 @@ import AppKit
 import Observation
 
 extension CleanMode {
-    var title: String { self == .quick ? "Schnell" : "Gründlich" }
+    var title: String { self == .quick ? L("Quick", "Schnell") : L("Deep", "Gründlich") }
     var symbol: String { self == .quick ? "bolt" : "wand.and.rays" }
     var summary: String {
         switch self {
-        case .quick: "Meist unter 30 Sekunden"
-        case .thorough: "Findet mehr, dauert Minuten"
+        case .quick: L("Usually under 30 seconds", "Meist unter 30 Sekunden")
+        case .thorough: L("Finds more, takes a few minutes", "Findet mehr, dauert Minuten")
         }
     }
 }

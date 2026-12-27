@@ -7,7 +7,7 @@ final class ScanMeter: Sendable {
         var files = 0
         var bytes: Int64 = 0
         var location = ""
-        var phase = ""
+        var phase: Phrase?
         var fraction: Double?
     }
     private let state = OSAllocatedUnfairLock(initialState: Snapshot())

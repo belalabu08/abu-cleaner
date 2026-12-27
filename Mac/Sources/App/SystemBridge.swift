@@ -11,22 +11,22 @@ enum Shortcut: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .uebersicht: "Abu Cleaner öffnen"
-        case .untersuchen: "Mac untersuchen"
-        case .speicher: "Speicherplatz ansehen"
-        case .grosse: "Große Dateien finden"
-        case .aufraeumen: "Mac aufräumen"
-        case .doppeltes: "Doppelte Dateien finden"
-        case .fotos: "Ähnliche Fotos finden"
-        case .programme: "Programm deinstallieren"
-        case .autostart: "Autostart verwalten"
-        case .papierkorb: "Papierkorb ansehen und leeren"
-        case .verlauf: "Aufgeräumtes zurücklegen"
+        case .uebersicht: L("Open Abu Cleaner", "Abu Cleaner öffnen")
+        case .untersuchen: L("Scan Mac", "Mac untersuchen")
+        case .speicher: L("View storage", "Speicherplatz ansehen")
+        case .grosse: L("Find large files", "Große Dateien finden")
+        case .aufraeumen: L("Clean up Mac", "Mac aufräumen")
+        case .doppeltes: L("Find duplicate files", "Doppelte Dateien finden")
+        case .fotos: L("Find similar photos", "Ähnliche Fotos finden")
+        case .programme: L("Uninstall an app", "Programm deinstallieren")
+        case .autostart: L("Manage login items", "Autostart verwalten")
+        case .papierkorb: L("View and empty the Trash", "Papierkorb ansehen und leeren")
+        case .verlauf: L("Restore cleaned-up files", "Aufgeräumtes zurücklegen")
         }
     }
 
     var keywords: [String] {
-        ["Abu Cleaner", "Speicher", "Speicherplatz", "aufräumen", "Mac", "Wartung"] + title.components(separatedBy: " ")
+        ["Abu Cleaner", L("Storage", "Speicher"), L("Storage space", "Speicherplatz"), L("clean up", "aufräumen"), "Mac", L("Maintenance", "Wartung")] + title.components(separatedBy: " ")
     }
 
     @MainActor func run(_ model: AppModel) {
@@ -62,7 +62,7 @@ enum SystemBridge {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, _ in
             Task { @MainActor in
                 model.settings.notifies = granted
-                if !granted { model.alert = "macOS erlaubt Abu Cleaner keine Mitteilungen. Du kannst das unter Systemeinstellungen > Mitteilungen > Abu Cleaner ändern." }
+                if !granted { model.alert = L("macOS isn’t allowing Abu Cleaner to send notifications. You can change that in System Settings > Notifications > Abu Cleaner.", "macOS erlaubt Abu Cleaner keine Mitteilungen. Du kannst das unter Systemeinstellungen > Mitteilungen > Abu Cleaner ändern.") }
             }
         }
     }
@@ -71,10 +71,29 @@ enum SystemBridge {
         WidgetCenter.shared.reloadAllTimelines()
         guard model.settings.notifies, !NSApp.isActive else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Untersuchung fertig"
+        content.title = L("Scan complete", "Untersuchung fertig")
         let count = model.suggestions.count
-        content.body = "\(model.volume?.available.asSize ?? "") frei. " + (count == 0 ? "Gerade gibt es nichts zu tun." : count.counted("Vorschlag wartet", "Vorschläge warten") + " auf dich.")
+        content.body = L("\(model.volume?.available.asSize ?? "") free. ", "\(model.volume?.available.asSize ?? "") frei. ") + (count == 0 ? L("Nothing to do right now.", "Gerade gibt es nichts zu tun.") : count.counted(L("suggestion is waiting", "Vorschlag wartet"), L("suggestions are waiting", "Vorschläge warten")) + L(" for you.", " auf dich."))
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "untersuchung", content: content, trigger: nil))
+    }
+
+    // MARK: Sprache
+
+    /// Was außerhalb der eigenen Fenster steht, zieht hier nach: Widget, Spotlight und die Texte, die macOS selbst beisteuert.
+    static func languageChanged(isDemo: Bool) {
+        useSystemTexts(Language.current)
+        SystemMenu.languageChanged()
+        guard !isDemo else { return }
+        WidgetCenter.shared.reloadAllTimelines()
+        indexActions()
+    }
+
+    /// Standardtexte von macOS, etwa „Bearbeiten“ in der Menüleiste oder „Abbrechen“ in Dateidialogen. Gilt nur für diesen Lauf und
+    /// muss vor dem ersten Fenster gesetzt sein; die Einstellung „Sprache“ des Macs bleibt unberührt.
+    static func useSystemTexts(_ language: Language) {
+        var domain = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        domain["AppleLanguages"] = [language.rawValue]
+        UserDefaults.standard.setVolatileDomain(domain, forName: UserDefaults.argumentDomain)
     }
 
     // MARK: Spotlight
@@ -83,7 +102,7 @@ enum SystemBridge {
         let items = Shortcut.allCases.map { shortcut in
             let attributes = CSSearchableItemAttributeSet(contentType: .content)
             attributes.title = shortcut.title
-            attributes.contentDescription = "Aktion in Abu Cleaner"
+            attributes.contentDescription = L("Action in Abu Cleaner", "Aktion in Abu Cleaner")
             attributes.keywords = shortcut.keywords
             return CSSearchableItem(uniqueIdentifier: shortcut.rawValue, domainIdentifier: "aktionen", attributeSet: attributes)
         }
@@ -99,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = self
         model.settings.applyLook()
+        SystemMenu.start()
         guard !model.places.isDemo else { return }
         UNUserNotificationCenter.current().delegate = self
         NSUpdateDynamicServices()
@@ -126,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     @objc func inspectFiles(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         guard let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else {
-            error.pointee = "Es wurden keine Dateien übergeben."
+            error.pointee = L("No files were passed along.", "Es wurden keine Dateien übergeben.") as NSString
             return
         }
         model.inspect(urls)

@@ -38,7 +38,7 @@ public static class CommandLines
     public static bool IsMissing(string? path) => path is not null && IsAbsolute(path) && Fs.Stat(path) is null && Fs.Stat(Path.GetPathRoot(path)!) is not null;
 }
 
-public sealed class CommandFailure(string output, int status) : Exception(output.Length == 0 ? $"Windows meldete den Fehlercode {status}." : output);
+public sealed class CommandFailure(Phrase output, int status) : ReportedException(output.German.Length == 0 ? P($"Windows reported error code {status}.", $"Windows meldete den Fehlercode {status}.") : output);
 
 public static class CommandRunner
 {
@@ -52,7 +52,7 @@ public static class CommandRunner
         void Take(object _, DataReceivedEventArgs line) { if (line.Data is { Length: > 0 }) lock (output) output.AppendLine(line.Data); }
         process.OutputDataReceived += Take; process.ErrorDataReceived += Take;
         process.BeginOutputReadLine(); process.BeginErrorReadLine();
-        if (!process.WaitForExit(seconds * 1000)) { process.Kill(true); throw new CommandFailure("Der Befehl hat zu lange gebraucht.", -1); }
+        if (!process.WaitForExit(seconds * 1000)) { process.Kill(true); throw new CommandFailure(P("The command took too long.", "Der Befehl hat zu lange gebraucht."), -1); }
         process.WaitForExit();
         var text = output.ToString().Trim();
         return process.ExitCode == 0 ? text : throw new CommandFailure(text, process.ExitCode);

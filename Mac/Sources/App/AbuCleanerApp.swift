@@ -19,31 +19,31 @@ struct AbuCleanerApp: App {
             RootView().environment(model)
                 .frame(minWidth: 1000, minHeight: 660)
                 .tint(Tone.accent)
-                .environment(\.locale, german)
+                .environment(\.locale, Language.current.locale)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1140, height: 760)
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(replacing: .appSettings) {
-                Button("Einstellungen …") { model.showsSettings = true }.keyboardShortcut(",")
+                Button(L("Settings…", "Einstellungen …")) { model.showsSettings = true }.keyboardShortcut(",")
             }
-            CommandMenu("Bereiche") {
+            CommandMenu(L("Go", "Bereiche")) {
                 ForEach(Array(Screen.allCases.enumerated()), id: \.element) { index, screen in
                     Button(screen.title) { model.screen = screen }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                 }
                 Divider()
                 ForEach(CleanMode.allCases) { mode in
-                    Button("\(mode.title) bereinigen") { model.guide.start(mode); model.screen = .guide }.disabled(model.guide.isBusy)
+                    Button(L("\(mode.title) clean", "\(mode.title) bereinigen")) { model.guide.start(mode); model.screen = .guide }.disabled(model.guide.isBusy)
                 }
-                Button("Mac untersuchen") { model.screen = .overview; model.analyze() }
+                Button(L("Scan Mac", "Mac untersuchen")) { model.screen = .overview; model.analyze() }
                     .keyboardShortcut("u").disabled(model.isAnalyzing)
             }
         }
 
         MenuBarExtra(isInserted: $settings.showsMenuBar) {
-            MenuPanel().environment(model).environment(\.locale, german).tint(Tone.accent)
+            MenuPanel().environment(model).environment(\.locale, Language.current.locale).tint(Tone.accent)
         } label: {
             MenuBarLabel()
         }
@@ -122,7 +122,7 @@ struct RootView: View {
             if isDropping {
                 VStack(spacing: 14) {
                     Stage(mood: .searching, size: 150, onDisc: false).padding(.bottom, 20)
-                    Text("Loslassen").font(.display(20)).foregroundStyle(Tone.ink)
+                    Text(L("Drop to inspect", "Loslassen")).font(.display(20)).foregroundStyle(Tone.ink)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).nightStage().padding(.leading, Sidebar.width + 32).padding(.trailing, 32).padding(.top, 48).padding(.bottom, 28).transition(.opacity)
             }

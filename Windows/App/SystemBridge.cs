@@ -55,10 +55,25 @@ public static partial class SystemBridge
         try { Process.Start(new ProcessStartInfo(address) { UseShellExecute = true })?.Dispose(); } catch (Exception) { }
     }
 
+    /// <summary>Der Eintrag beim Rechtsklick im Explorer kommt vom Installer. Gibt es ihn, folgt sein Text der Sprache der App.</summary>
+    public static void SpeakInExplorer()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        foreach (var kind in new[] { "Directory", "*" })
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey($@"Software\Classes\{kind}\shell\AbuCleaner", true); var text = L("Inspect with Abu Cleaner", "Mit Abu Cleaner ansehen");
+                if (key is not null && key.GetValue("") as string != text) key.SetValue("", text);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        }
+    }
+
     public static async Task<string?> PickFolder(string start)
     {
         if (Window?.StorageProvider is not { } provider) return null;
-        var picked = await provider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Diesen Ordner ansehen", SuggestedStartLocation = await provider.TryGetFolderFromPathAsync(start) });
+        var picked = await provider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L("Look at this folder", "Diesen Ordner ansehen"), SuggestedStartLocation = await provider.TryGetFolderFromPathAsync(start) });
         return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
     }
 

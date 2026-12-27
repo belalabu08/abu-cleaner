@@ -41,7 +41,7 @@ struct SimilarPhotoScanner: Sendable {
     }
 
     func scan(root: URL, meter: ScanMeter) throws -> PhotoResult {
-        meter.update { $0.phase = "Fotos erfassen" }
+        meter.update { $0.phase = P("Listing photos", "Fotos erfassen") }
         var found: [(URL, stat)] = []
         var seenContent = Set<String>()
         var result = PhotoResult()
@@ -50,7 +50,7 @@ struct SimilarPhotoScanner: Sendable {
                 if Self.formats.contains(url.pathExtension.lowercased()) { found.append((url, info)) }
             }
         result.examined = found.count
-        meter.update { $0.phase = "Fotos vergleichen"; $0.fraction = 0 }
+        meter.update { $0.phase = P("Comparing photos", "Fotos vergleichen"); $0.fraction = 0 }
 
         var candidates: [Candidate] = []
         let total = found.count

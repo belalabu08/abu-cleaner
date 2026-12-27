@@ -3,11 +3,11 @@ import os
 
 struct RemovalItem: Identifiable, Hashable, Sendable {
     let url: URL
-    let title: String
+    let title: Phrase
     let bytes: Int64
     let scope: RemovalScope
     let stamp: FileStamp
-    var note: String?
+    var note: Phrase?
     /// Bei Duplikaten: die Kopie, die bleibt und noch identisch sein muss.
     var twin: URL?
     /// Bei ähnlichen Fotos: ein Bild der Gruppe, das bleibt und noch da sein muss.
@@ -63,6 +63,8 @@ struct HistoryEntry: Codable, Identifiable, Hashable, Sendable {
     var emptiedAt: Date?
 
     var canRestore: Bool { restoredAt == nil && emptiedAt == nil }
+    /// Auf der Festplatte steht immer die deutsche Fassung, damit ältere und neuere Versionen dieselbe Datei lesen.
+    var name: Phrase { CleanupItem.phrase(from: title) }
 }
 
 /// Kurzer Bericht über alles, was in einer Sitzung aufgeräumt wurde.
@@ -141,9 +143,10 @@ final class HistoryStore: Sendable {
 
 struct RemovalFailure: Identifiable, Sendable {
     let item: RemovalItem
-    let message: String
+    let message: Phrase
+    var obstacle: Obstacle?
     /// macOS verlangt hier eine Freigabe, die der Finder einholen kann.
-    let needsPermission: Bool
+    var needsPermission: Bool { obstacle?.finderCanHelp == true }
     var id: URL { item.url }
 }
 
@@ -160,9 +163,9 @@ enum RestoreProblem: LocalizedError {
     case gone, occupied, replaced
     var errorDescription: String? {
         switch self {
-        case .gone: "Das Objekt liegt nicht mehr im Papierkorb, oder Abu Cleaner darf ihn nicht lesen. Schau im Finder nach."
-        case .occupied: "Am ursprünglichen Ort liegt inzwischen etwas mit demselben Namen. Es wurde nichts überschrieben."
-        case .replaced: "Im Papierkorb liegt unter diesem Namen inzwischen etwas anderes. Bitte im Finder prüfen."
+        case .gone: L("The item is no longer in the Trash, or Abu Cleaner isn’t allowed to read it. Check in Finder.", "Das Objekt liegt nicht mehr im Papierkorb, oder Abu Cleaner darf ihn nicht lesen. Schau im Finder nach.")
+        case .occupied: L("There’s now something with the same name in the original place. Nothing was overwritten.", "Am ursprünglichen Ort liegt inzwischen etwas mit demselben Namen. Es wurde nichts überschrieben.")
+        case .replaced: L("The Trash now holds something else under this name. Please check in Finder.", "Im Papierkorb liegt unter diesem Namen inzwischen etwas anderes. Bitte im Finder prüfen.")
         }
     }
 }
@@ -171,6 +174,8 @@ struct RemovalService: Sendable {
     let policy: SafetyPolicy
     let trasher: any Trasher
     let history: HistoryStore
+    /// Für Programme, die nur mit Administrator-Passwort weggehen. In der Demo und den Tests gibt es ihn nicht.
+    var helper: (any PrivilegedMover)?
     var session = UUID()
 
     func remove(_ items: [RemovalItem], progress: (@Sendable (Int) -> Void)? = nil) -> RemovalReport {
@@ -188,7 +193,7 @@ struct RemovalService: Sendable {
             }
             do {
                 try verify(item, doomed: doomed)
-                let destination = try trasher.trash(item.url)
+                let destination = try trash(item)
                 record(item, at: destination, in: &report)
             } catch {
                 report.failed.append(Self.failure(item, error))
@@ -196,6 +201,14 @@ struct RemovalService: Sendable {
         }
         if report.untouched == 0 { progress?(items.count) }
         return report
+    }
+
+    private func trash(_ item: RemovalItem) throws -> URL {
+        do { return try trasher.trash(item.url) } catch {
+            // Bestätigt ist das Entfernen schon. Für das Passwort sorgt der Finder, alles andere erklärt die Meldung.
+            guard item.scope == .app, let helper, Obstacle.isDenied(error), Obstacle.of(item.url, scope: .app) == .owner else { throw error }
+            return try helper.trash(item.url)
+        }
     }
 
     /// Alle Prüfungen unmittelbar vor dem Verschieben.
@@ -214,43 +227,66 @@ struct RemovalService: Sendable {
     }
 
     func record(_ item: RemovalItem, at destination: URL, in report: inout RemovalReport) {
-        let entry = HistoryEntry(date: Date(), title: item.title, originalPath: item.url.path,
+        let entry = HistoryEntry(date: Date(), title: item.title.german, originalPath: item.url.path,
                                  trashPath: destination.path, bytes: item.bytes, stamp: item.stamp, session: session)
         report.removed.append(entry)
         do { try history.add(entry) } catch { report.historyProblem = true }
     }
 
-    func restore(_ entry: HistoryEntry) throws {
+    /// Meldet `Obstacle.owner`, wenn es dafür ein Passwort braucht. Mit `asksFinder` fragt der Finder danach.
+    func restore(_ entry: HistoryEntry, asksFinder: Bool = false) throws {
         let source = URL(filePath: entry.trashPath), target = URL(filePath: entry.originalPath)
         guard let current = FileStamp(url: source) else { throw RestoreProblem.gone }
         guard current.inode == entry.stamp.inode, current.isDirectory == entry.stamp.isDirectory else { throw RestoreProblem.replaced }
         guard FileStamp(url: target) == nil else { throw RestoreProblem.occupied }
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: source, to: target)
+        do { try FileManager.default.moveItem(at: source, to: target) } catch {
+            guard Obstacle.isDenied(error), Obstacle.belongsToOthers(source) || Obstacle.belongsToOthers(target) else { throw error }
+            guard asksFinder, let helper else { throw Obstacle.owner }
+            let folder = target.deletingLastPathComponent(), landed = folder.appending(path: source.lastPathComponent)
+            guard FileStamp(url: landed) == nil else { throw RestoreProblem.occupied }
+            try helper.move(source, into: folder)
+            // Im Papierkorb hieß es vielleicht „Name 2“, weil es den Namen dort schon gab.
+            if landed.path != target.path { try FileManager.default.moveItem(at: landed, to: target) }
+            guard FileStamp(url: target)?.isSameObject(as: current) == true else { throw RestoreProblem.gone }
+        }
         try? history.markRestored(entry.id, at: Date())
     }
 
+    /// Zweiter Versuch über den Finder, von der Person ausgelöst. Reihenfolge wie beim ersten Mal: erst das Programm, dann seine Dateien.
+    func retry(_ report: RemovalReport, progress: (@Sendable (Int) -> Void)? = nil) -> RemovalReport {
+        var updated = report
+        for (index, failure) in report.failed.filter(\.needsPermission).enumerated() {
+            progress?(index)
+            var problem: RemovalFailure?
+            if failure.item.scope == .leftover, let app = updated.failed.first(where: { $0.item.scope == .app }) { problem = Self.skipped(failure.item, because: app) }
+            else {
+                do {
+                    try verify(failure.item)
+                    let target = try helper.map { try $0.trash(failure.item.url) } ?? trasher.trash(failure.item.url)
+                    record(failure.item, at: target, in: &updated)
+                } catch { problem = Self.failure(failure.item, error) }
+            }
+            guard let place = updated.failed.firstIndex(where: { $0.id == failure.id }) else { continue }
+            if let problem { updated.failed[place] = problem } else { updated.failed.remove(at: place) }
+        }
+        return updated
+    }
+
     static func skipped(_ item: RemovalItem, because app: RemovalFailure) -> RemovalFailure {
-        RemovalFailure(item: item, message: "Blieb liegen, weil „\(app.item.title)“ nicht entfernt werden konnte.",
-                       needsPermission: app.needsPermission)
+        RemovalFailure(item: item, message: P("Left in place because “\(app.item.title)” couldn’t be removed.", "Blieb liegen, weil „\(app.item.title)“ nicht entfernt werden konnte."),
+                       obstacle: app.obstacle)
     }
 
     static func failure(_ item: RemovalItem, _ error: Error) -> RemovalFailure {
-        if let refusal = error as? Refusal {
-            return RemovalFailure(item: item, message: refusal.localizedDescription, needsPermission: false)
+        if let refusal = error as? Refusal { return RemovalFailure(item: item, message: refusal.reason) }
+        if let obstacle = error as? Obstacle ?? (Obstacle.isDenied(error) ? .of(item.url, scope: item.scope) : nil) {
+            return RemovalFailure(item: item, message: obstacle.reason, obstacle: obstacle)
         }
         let problem = error as NSError
-        let underlying = problem.userInfo[NSUnderlyingErrorKey] as? NSError
-        let codes = [problem, underlying].compactMap { $0 }
-        let denied = codes.contains {
-            ($0.domain == NSCocoaErrorDomain && [NSFileWriteNoPermissionError, NSFileReadNoPermissionError].contains($0.code))
-                || ($0.domain == NSPOSIXErrorDomain && [Int(EPERM), Int(EACCES)].contains($0.code))
-        }
-        let message: String
-        if denied { message = "macOS erlaubt Abu Cleaner den Zugriff hier nicht." }
-        else if codes.contains(where: { $0.domain == NSCocoaErrorDomain && $0.code == NSFeatureUnsupportedError }) {
-            message = "Dieses Laufwerk hat keinen Papierkorb. Abu Cleaner löscht nichts endgültig, deshalb bleibt es liegen."
-        } else { message = problem.localizedDescription }
-        return RemovalFailure(item: item, message: message, needsPermission: denied)
+        let isWithoutTrash = [problem, problem.userInfo[NSUnderlyingErrorKey] as? NSError].contains { $0?.domain == NSCocoaErrorDomain && $0?.code == NSFeatureUnsupportedError }
+        return RemovalFailure(item: item, message: isWithoutTrash
+            ? P("This drive has no Trash. Abu Cleaner doesn’t delete anything permanently, so it stays where it is.", "Dieses Laufwerk hat keinen Papierkorb. Abu Cleaner löscht nichts endgültig, deshalb bleibt es liegen.")
+            : Phrase(problem.localizedDescription))
     }
 }

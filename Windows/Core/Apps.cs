@@ -26,6 +26,14 @@ public enum LeftoverCertainty { Exact, Likely }
 
 public sealed record Leftover(string Path, string Area, long Bytes, LeftoverCertainty Certainty, bool MayHoldUserData, FileStamp Stamp)
 {
+    /// <summary><see cref="Area"/> ist eine Kennung, sie steht so auch im Verlauf. Gezeigt wird <see cref="Title"/>.</summary>
+    public static readonly string[] Areas = ["Programmdaten", "Lokale Programmdaten", "Programmordner", "Startmenü"];
+    public static Phrase Name(string area) => area switch
+    {
+        "Programmdaten" => P("App data", "Programmdaten"), "Lokale Programmdaten" => P("Local app data", "Lokale Programmdaten"), "Programmordner" => P("App folder", "Programmordner"), _ => P("Start menu", "Startmenü"),
+    };
+    public Phrase Title => Name(Area);
+    public static Phrase Label(string app, string area) { var name = Name(area); return P($"{app}: {name.English}", $"{app}: {name.German}"); }
     public bool IsSafeDefault => Certainty == LeftoverCertainty.Exact && !MayHoldUserData;
     public Risk Risk => IsSafeDefault ? Risk.Medium : Risk.High;
 }

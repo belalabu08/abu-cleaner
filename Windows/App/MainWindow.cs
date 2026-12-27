@@ -32,7 +32,7 @@ public sealed class MainWindow : Window
         model.Settings.IntroDone.Changed += Shore; model.Settings.IntroStep.Changed += Shore; Shore();
 
         layers.Children.Add(Layer(() => model.Flow.Value is Flow.None ? null : new Overlay(Sheets.Removal(), model.Flow.Peek is Flow.Working ? null : () => { if (model.Flow.Peek is not Flow.Working) model.CloseFlow(); }), () => model.Flow.Value is Flow.None));
-        layers.Children.Add(Layer(() => model.ShowsSettings.Value ? new Overlay(Sheets.Settings(), () => model.ShowsSettings.Value = false) : null));
+        layers.Children.Add(Layer(() => model.ShowsSettings.Value ? new Overlay(new Live(Sheets.Settings), () => model.ShowsSettings.Value = false) : null));
         layers.Children.Add(Layer(() => model.Inspected.Value.Count > 0 ? new Overlay(Sheets.Inspect(model.Inspected.Value), () => model.Inspected.Value = []) : null));
         layers.Children.Add(Layer(() => model.Asks.Value is { } question ? new Overlay(Sheets.Ask(question), () => model.Asks.Value = null) : null));
         layers.Children.Add(Layer(() => model.Alert.Value is { } text ? new Overlay(Sheets.Alert(text), () => model.Alert.Value = null) : null));
@@ -61,8 +61,8 @@ public sealed class MainWindow : Window
     private static Control Layer(Func<Control?> build, Func<bool>? isClosed = null)
     {
         if (isClosed is null) return new Live(build);
-        var closed = new State<bool>(true); Control? shown = null;
-        return Ui.Z(new Live(() => { closed.Value = isClosed(); return null; }), new Live(() => { if (closed.Value) return shown = null; return shown ??= build(); }));
+        var closed = new State<bool>(true); Control? shown = null; Language? spoken = null; var language = AppModel.Shared.Settings.Language;
+        return Ui.Z(new Live(() => { closed.Value = isClosed(); return null; }), new Live(() => { if (closed.Value) return shown = null; if (spoken != language.Value) { spoken = language.Value; shown = null; } return shown ??= build(); }));
     }
 
     private Control Main() => Ui.Z(
@@ -71,7 +71,7 @@ public sealed class MainWindow : Window
             Page.Overview => OverviewScreen.Make(), Page.Storage => StorageScreen.Make(), Page.Duplicates => DuplicatesScreen.Make(), Page.Apps => AppsScreen.Make(), Page.Care => CareScreen.Make(), Page.History => HistoryScreen.Make(), _ => CleanScreen.Make(),
         }, () => home.Value, new(-26, 0)).Fill()).Stretch(),
         new Live(() => !isDropping.Value ? null : Ui.H(0, new Panel { Width = Sidebar.Wide }, Ui.Z(new Border { Margin = new(0, 34, 0, 0) }.Tint(Border.BackgroundProperty, Tone.Canvas),
-            new NightStage(Ui.V(14, new Stage(Mood.Searching, 150, false).Pad(0, 0, 0, 20), Ui.Display("Loslassen", 20).Centered()).Middle()).Pad(32, 48, 32, 28)).Fill()).Stretch()));
+            new NightStage(Ui.V(14, new Stage(Mood.Searching, 150, false).Pad(0, 0, 0, 20), Ui.Display(L("Drop to inspect", "Loslassen"), 20).Centered()).Middle()).Pad(32, 48, 32, 28)).Fill()).Stretch()));
 
     // Tasten gelten immer für die oberste Fläche
 
@@ -106,6 +106,6 @@ public sealed class MainWindow : Window
         var isWorking = model.Guide.IsCleaning || model.Flow.Peek is Flow.Working;
         if (!IsLeaving && model.Settings.ShowsTray.Peek && SystemBridge.IsInTray) { e.Cancel = true; Hide(); return; }
         // Mitten im Aufräumen bliebe sonst unklar, was schon im Papierkorb liegt.
-        if (isWorking) { e.Cancel = true; IsLeaving = false; Show(); model.Alert.Value = "Abu Cleaner räumt gerade auf. Warte kurz oder halte es an."; }
+        if (isWorking) { e.Cancel = true; IsLeaving = false; Show(); model.Alert.Value = L("Abu Cleaner is still cleaning up. Wait a moment or stop it.", "Abu Cleaner räumt gerade auf. Warte kurz oder halte es an."); }
     }
 }

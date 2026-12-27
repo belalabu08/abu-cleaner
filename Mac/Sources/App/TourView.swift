@@ -14,18 +14,18 @@ struct TourStop: Identifiable {
     let facts: [Fact]
     var id: String { screen.rawValue }
 
-    static let all: [TourStop] = [
-        TourStop(screen: .guide, text: "Räumt weg, was dein Mac nicht braucht", facts: [
-            Fact(symbol: "sparkles", text: "Schnell oder gründlich"), Fact(symbol: "eye", text: "Erst ansehen, dann bestätigen"), Fact(symbol: "arrow.uturn.backward", text: "Zurückholen über den Verlauf")]),
-        TourStop(screen: .storage, text: "Was wie viel Platz braucht", facts: [
-            Fact(symbol: "moon.stars", text: "Oben frei, unten belegt"), Fact(symbol: "square.3.layers.3d", text: "Jede Schicht ist ein Ordner"), Fact(symbol: "cursorarrow.click", text: "Ein Klick öffnet ihn")]),
-        TourStop(screen: .duplicates, text: "Eine Fassung bleibt immer", facts: [
-            Fact(symbol: "doc.on.doc", text: "Findet gleiche Dateien"), Fact(symbol: "photo.on.rectangle", text: "Vergleicht ähnliche Fotos"), Fact(symbol: "hand.tap", text: "Du wählst, was wegkommt")]),
-        TourStop(screen: .apps, text: "Samt Resten entfernen", facts: [
-            Fact(symbol: "trash", text: "Findet auch die Reste"), Fact(symbol: "clock", text: "Zeigt lange Unbenutztes"), Fact(symbol: "power", text: "Hält Autostart-Dienste an")]),
-        TourStop(screen: .care, text: "Kleine Hilfen, wenn etwas hakt", facts: [
-            Fact(symbol: "trash", text: "Leert den Papierkorb"), Fact(symbol: "wrench.adjustable", text: "Löst kleine Probleme"), Fact(symbol: "list.number", text: "Anleitungen in Schritten")]),
-    ]
+    static var all: [TourStop] { [
+        TourStop(screen: .guide, text: L("Clears out what your Mac doesn’t need", "Räumt weg, was dein Mac nicht braucht"), facts: [
+            Fact(symbol: "sparkles", text: L("Quick or deep", "Schnell oder gründlich")), Fact(symbol: "eye", text: L("Review first, then confirm", "Erst ansehen, dann bestätigen")), Fact(symbol: "arrow.uturn.backward", text: L("Restore from History", "Zurückholen über den Verlauf"))]),
+        TourStop(screen: .storage, text: L("What takes up how much space", "Was wie viel Platz braucht"), facts: [
+            Fact(symbol: "moon.stars", text: L("Free on top, used below", "Oben frei, unten belegt")), Fact(symbol: "square.3.layers.3d", text: L("Every layer is a folder", "Jede Schicht ist ein Ordner")), Fact(symbol: "cursorarrow.click", text: L("Click one to open it", "Ein Klick öffnet ihn"))]),
+        TourStop(screen: .duplicates, text: L("One copy always stays", "Eine Fassung bleibt immer"), facts: [
+            Fact(symbol: "doc.on.doc", text: L("Finds identical files", "Findet gleiche Dateien")), Fact(symbol: "photo.on.rectangle", text: L("Compares similar photos", "Vergleicht ähnliche Fotos")), Fact(symbol: "hand.tap", text: L("You choose what goes", "Du wählst, was wegkommt"))]),
+        TourStop(screen: .apps, text: L("Remove apps, leftovers included", "Samt Resten entfernen"), facts: [
+            Fact(symbol: "trash", text: L("Finds the leftovers too", "Findet auch die Reste")), Fact(symbol: "clock", text: L("Shows what you haven’t used in ages", "Zeigt lange Unbenutztes")), Fact(symbol: "power", text: L("Pauses background services", "Hält Autostart-Dienste an"))]),
+        TourStop(screen: .care, text: L("Quick fixes when something’s stuck", "Kleine Hilfen, wenn etwas hakt"), facts: [
+            Fact(symbol: "trash", text: L("Empties the Trash", "Leert den Papierkorb")), Fact(symbol: "wrench.adjustable", text: L("Fixes small problems", "Löst kleine Probleme")), Fact(symbol: "list.number", text: L("Step-by-step guides", "Anleitungen in Schritten"))]),
+    ] }
 }
 
 /// Wo man in der Einführung steht.
@@ -37,7 +37,7 @@ struct IntroProgress: View {
                 Capsule().fill(index <= step ? AnyShapeStyle(Brand.orbit) : AnyShapeStyle(Tone.line)).frame(width: index == step ? 28 : 10, height: 6)
             }
         }
-        .accessibilityElement().accessibilityLabel("Schritt \(step + 1) von \(IntroSteps.last + 1)")
+        .accessibilityElement().accessibilityLabel(L("Step \(step + 1) of \(IntroSteps.last + 1)", "Schritt \(step + 1) von \(IntroSteps.last + 1)"))
     }
 }
 
@@ -54,7 +54,7 @@ struct TourView: View {
             Sidebar()
             VStack(spacing: 0) {
                 ScreenHeader(title: stop.screen.title, text: stop.text) {
-                    Button("Überspringen") { model.settings.introStep = IntroSteps.access }.buttonStyle(SideButtonStyle())
+                    Button(L("Skip", "Überspringen")) { model.settings.introStep = IntroSteps.access }.buttonStyle(SideButtonStyle())
                 }
                 ZStack {
                     Group {
@@ -69,7 +69,7 @@ struct TourView: View {
                     .place("halt", stop.id).id(stop.id).transition(Motion.arrive)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .bottomTrailing) { Text("Beispiel").font(.system(size: 11)).foregroundStyle(Tone.inkSoft).padding(.trailing, 20).padding(.bottom, 12).opacity(stop.screen == .care ? 0 : 1) }
+                .overlay(alignment: .bottomTrailing) { Text(L("Example", "Beispiel")).font(.system(size: 11)).foregroundStyle(Tone.inkSoft).padding(.trailing, 20).padding(.bottom, 12).opacity(stop.screen == .care ? 0 : 1) }
                 .nightStage().padding(.horizontal, 32)
                 HStack(spacing: 14) {
                     ForEach(Array(stop.facts.enumerated()), id: \.element.id) { index, fact in
@@ -85,8 +85,8 @@ struct TourView: View {
                 HStack(spacing: 10) {
                     IntroProgress(step: step)
                     Spacer()
-                    Button("Zurück") { model.settings.introStep = step - 1 }.buttonStyle(SideButtonStyle())
-                    Button("Weiter") { model.settings.introStep = step + 1 }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
+                    Button(L("Back", "Zurück")) { model.settings.introStep = step - 1 }.buttonStyle(SideButtonStyle())
+                    Button(L("Next", "Weiter")) { model.settings.introStep = step + 1 }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
                 }
                 .padding(.horizontal, 32).padding(.vertical, 24)
             }
@@ -105,7 +105,7 @@ struct TourView: View {
 /// Suchen, ansehen, bereinigen, mit denselben drei Schritten wie im echten Ablauf.
 private struct CleanDemo: View {
     @State private var stage = Motion.isReduced ? 4 : 1
-    private let rows = [("shippingbox", "Zwischenspeicher", "1,2 GB"), ("doc.text", "Protokolle", "140 MB"), ("hourglass", "Temporäre Dateien", "380 MB")]
+    private let rows = [("shippingbox", L("Caches", "Zwischenspeicher"), L("1.2 GB", "1,2 GB")), ("doc.text", L("Logs", "Protokolle"), "140 MB"), ("hourglass", L("Temporary files", "Temporäre Dateien"), "380 MB")]
     var body: some View {
         HStack(spacing: 56) {
             Stage(mood: stage == 1 || stage == 3 ? .searching : stage == 4 ? .content : .awake, size: 150, onDisc: false, words: .beside)
@@ -137,16 +137,16 @@ private struct CleanDemo: View {
                 withAnimation(Motion.quick) { stage = next }
             }
         }
-        .accessibilityElement().accessibilityLabel("Beispiel: suchen, ansehen, bereinigen")
+        .accessibilityElement().accessibilityLabel(L("Example: scan, review, clean", "Beispiel: suchen, ansehen, bereinigen"))
     }
 }
 
 /// Der echte Lichtspeicher mit erfundenen Zahlen.
 private struct SpaceDemo: View {
     private static let volume = VolumeInfo(total: 500_000_000_000, available: 190_000_000_000)
-    private let whole = [Stratum(id: "offen", title: "Benutzerordner", bytes: 180_000_000_000, color: Tone.glow, style: .beam), Stratum(id: "rest", title: "Übriges", bytes: 130_000_000_000, color: Tone.bar, style: .sea)]
-    private let folders = [Stratum(id: "filme", title: "Filme", bytes: 74, color: Tone.category(.media)), Stratum(id: "bilder", title: "Bilder", bytes: 46, color: Tone.category(.pictures)),
-                           Stratum(id: "dokumente", title: "Dokumente", bytes: 34, color: Tone.category(.documents)), Stratum(id: "downloads", title: "Downloads", bytes: 26, color: Tone.category(.downloads))]
+    private let whole = [Stratum(id: "offen", title: L("Home folder", "Benutzerordner"), bytes: 180_000_000_000, color: Tone.glow, style: .beam), Stratum(id: "rest", title: L("Other", "Übriges"), bytes: 130_000_000_000, color: Tone.bar, style: .sea)]
+    private let folders = [Stratum(id: "filme", title: L("Movies", "Filme"), bytes: 74, color: Tone.category(.media)), Stratum(id: "bilder", title: L("Pictures", "Bilder"), bytes: 46, color: Tone.category(.pictures)),
+                           Stratum(id: "dokumente", title: L("Documents", "Dokumente"), bytes: 34, color: Tone.category(.documents)), Stratum(id: "downloads", title: "Downloads", bytes: 26, color: Tone.category(.downloads))]
     @State private var hovered: String?
     var body: some View {
         HStack(spacing: 38) {
@@ -174,14 +174,14 @@ private struct TwinDemo: View {
             try? await Task.sleep(for: .seconds(0.7))
             withAnimation(Motion.isReduced ? nil : .spring(duration: 0.8, bounce: 0.2)) { isSorted = true }
         }
-        .accessibilityElement().accessibilityLabel("Beispiel: Ein Bild bleibt, zwei Kopien können weg")
+        .accessibilityElement().accessibilityLabel(L("Example: one picture stays, two copies can go", "Beispiel: Ein Bild bleibt, zwei Kopien können weg"))
     }
     private func tile(kept: Bool) -> some View {
         VStack(spacing: 14) {
             Picture().frame(width: 168, height: 124).clipShape(.rect(cornerRadius: 14))
                 .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(kept || !isSorted ? 0.5 : 0.35), style: StrokeStyle(lineWidth: 1.5, dash: kept || !isSorted ? [] : [5, 4])) }
                 .opacity(kept || !isSorted ? 1 : 0.45)
-            Label(kept ? "Bleibt" : "Kopie", systemImage: kept ? "checkmark.circle.fill" : "circle.dashed").font(.system(size: 13, weight: .semibold))
+            Label(kept ? L("Stays", "Bleibt") : L("Copy", "Kopie"), systemImage: kept ? "checkmark.circle.fill" : "circle.dashed").font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(kept ? Tone.good : Tone.inkSoft).opacity(isSorted ? 1 : 0)
         }
     }
@@ -207,14 +207,14 @@ private struct TwinDemo: View {
 /// Ein Programm und was es sonst noch auf dem Mac ablegt.
 private struct AppDemo: View {
     @State private var isOut = Motion.isReduced
-    private let rests = [("gearshape", "Einstellungen"), ("shippingbox", "Zwischenspeicher"), ("doc.text", "Protokolle")]
+    private let rests = [("gearshape", L("Settings", "Einstellungen")), ("shippingbox", L("Caches", "Zwischenspeicher")), ("doc.text", L("Logs", "Protokolle"))]
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: 14) {
                 Image(systemName: "paintbrush.pointed.fill").font(.system(size: 42)).foregroundStyle(.white)
                     .frame(width: 104, height: 104).background(LinearGradient(colors: [Color(cgColor: LightCore.rgb(0xFF9F5A)), Color(cgColor: LightCore.rgb(0xD9487E))], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 25))
                     .shadow(color: Color(cgColor: LightCore.rgb(0xE8577E, 0.6)), radius: 22)
-                Text("Malprogramm").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
+                Text(L("Paint app", "Malprogramm")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
             }
             Threads().trim(from: 0, to: isOut ? 1 : 0).stroke(Brand.orbit, style: StrokeStyle(lineWidth: 2, lineCap: .round)).frame(width: 130, height: 132).padding(.bottom, 30).padding(.horizontal, 10)
                 .animation(Motion.isReduced ? nil : .easeOut(duration: 0.6), value: isOut)
@@ -233,7 +233,7 @@ private struct AppDemo: View {
         }
         .padding(.top, 30)
         .task { try? await Task.sleep(for: .seconds(0.45)); isOut = true }
-        .accessibilityElement().accessibilityLabel("Beispiel: ein Programm mit Einstellungen, Zwischenspeicher und Protokollen")
+        .accessibilityElement().accessibilityLabel(L("Example: an app with its settings, caches and logs", "Beispiel: ein Programm mit Einstellungen, Zwischenspeicher und Protokollen"))
     }
     private struct Threads: Shape {
         func path(in rect: CGRect) -> Path {

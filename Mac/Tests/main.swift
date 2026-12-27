@@ -5,6 +5,10 @@ import ImageIO
 // Kleiner Testlauf ohne Testframework, damit die Command Line Tools genügen.
 // Alle Dateien entstehen in einem eigenen temporären Ordner.
 
+// Die Prüfungen vergleichen mit den deutschen Fassungen. Beide Sprachen zusammen prüft der Abschnitt „Sprache“.
+Language.current = .german
+extension Phrase: ExpressibleByStringLiteral { public init(stringLiteral value: String) { self.init(value) } }
+
 nonisolated(unsafe) var failures = 0
 nonisolated(unsafe) var passed = 0
 
@@ -58,7 +62,7 @@ struct Sandbox {
         return root.appending(path: "\(folder)/\(name).app")
     }
     func item(_ url: URL, _ scope: RemovalScope, twin: URL? = nil) -> RemovalItem {
-        RemovalItem(url: url, title: url.lastPathComponent, bytes: 1, scope: scope, stamp: FileStamp(url: url)!, twin: twin)
+        RemovalItem(url: url, title: Phrase(url.lastPathComponent), bytes: 1, scope: scope, stamp: FileStamp(url: url)!, twin: twin)
     }
 }
 
@@ -141,7 +145,7 @@ section("Geänderte Dateien bleiben liegen") { box in
     try Data("inzwischen weitergeschrieben".utf8).write(to: url)
     let report = box.service.remove([item])
     expect(report.removed.isEmpty && report.failed.count == 1 && exists(url), "Nicht entfernt")
-    expect(report.failed.first?.message == Refusal.changed.localizedDescription, "Grund genannt")
+    expect(report.failed.first?.message == Refusal.changed.reason, "Grund genannt")
 }
 
 section("Beschädigter Verlauf geht nicht verloren") { box in
@@ -506,6 +510,144 @@ section("Bleibt das Programm liegen, bleiben auch seine Dateien") { box in
     expect(report.failed.count == 2 && report.failed.allSatisfy(\.needsPermission), "Beides kann der Finder nachholen")
 }
 
+/// Ein Programm, das sich wie eines vom App Store verhält: Der eigene Benutzer darf es nicht verschieben.
+func protect(_ url: URL) { chmod(url.path, 0o555) }
+/// Spielt den Finder samt Passwortabfrage.
+struct FakeFinder: PrivilegedMover {
+    let inner: FolderTrasher
+    var refusal: Obstacle?
+    func trash(_ url: URL) throws -> URL {
+        if let refusal { throw refusal }
+        chmod(url.path, 0o755)
+        let target = try inner.trash(url)
+        chmod(target.path, 0o555)
+        return target
+    }
+    func move(_ url: URL, into folder: URL) throws {
+        if let refusal { throw refusal }
+        chmod(url.path, 0o755)
+        let target = folder.appending(path: url.lastPathComponent)
+        try FileManager.default.moveItem(at: url, to: target)
+        chmod(target.path, 0o555)
+    }
+}
+
+section("Programme, die nicht dem eigenen Benutzer gehören") { box in
+    let inner = FolderTrasher(folder: box.places.trash)
+    let app = box.app("Notizblock", "de.beispiel.notiz"), settings = box.file("Home/Library/Preferences/de.beispiel.notiz.plist")
+    protect(app)
+    defer { chmod(app.path, 0o755) }
+    expect(Obstacle.of(app, scope: .app) == .owner, "Erkannt")
+    let items = [box.item(settings, .leftover), box.item(app, .app)]
+
+    // So war es vorher: Ohne den Finder scheitert es, egal was unter „App-Verwaltung“ steht.
+    var service = RemovalService(policy: box.policy, trasher: inner, history: box.history)
+    let before = service.remove(items)
+    expect(before.removed.isEmpty && before.failed.count == 2 && before.failed.allSatisfy { $0.obstacle == .owner && $0.needsPermission }, "Ohne Finder: \(before.failed.map(\.message))")
+    expect(before.failed.first?.message.text.contains("Administrator-Passwort") == true, "Grund genannt")
+
+    for refusal in [Obstacle.cancelled, .automation, .finder(-10010)] {
+        service.helper = FakeFinder(inner: inner, refusal: refusal)
+        let report = service.remove(items)
+        expect(report.removed.isEmpty && exists(app) && exists(settings) && report.failed.first?.message.text == refusal.reason.text, "Abgelehnt: \(refusal)")
+        expect(report.failed.allSatisfy { $0.needsPermission == refusal.finderCanHelp }, "Neuer Versuch: \(refusal)")
+        if refusal == .cancelled {
+            service.helper = FakeFinder(inner: inner)
+            var again = service.retry(report)
+            expect(again.failed.isEmpty && again.removed.count == 2 && !exists(app) && !exists(settings), "Zweiter Versuch: \(again.failed.map(\.message))")
+            for entry in again.removed { try service.restore(entry, asksFinder: true) }
+            again.removed = []
+            expect(exists(app) && exists(settings), "Wieder da")
+        }
+    }
+
+    service.helper = FakeFinder(inner: inner)
+    let report = service.remove(items)
+    expect(report.removed.count == 2 && report.failed.isEmpty && !exists(app) && !exists(settings), "Mit Finder entfernt: \(report.failed.map(\.message))")
+    guard let entry = report.removed.first(where: { $0.originalPath == app.path }) else { return expect(false, "Eintrag im Verlauf") }
+    do { try service.restore(entry); expect(false, "Ohne Passwort zurückgelegt") } catch { expect(error as? Obstacle == .owner, "Zurücklegen braucht das Passwort: \(error)") }
+    try service.restore(entry, asksFinder: true)
+    expect(exists(app.appending(path: "Contents/Info.plist")) && !exists(URL(filePath: entry.trashPath)), "Mit Finder zurückgelegt")
+}
+
+section("Heißt es im Papierkorb anders, stimmt der Name danach wieder") { box in
+    let app = box.app("Notizblock", "de.beispiel.notiz")
+    try FileManager.default.createDirectory(at: box.places.trash.appending(path: "Notizblock.app"), withIntermediateDirectories: true)
+    protect(app)
+    defer { chmod(app.path, 0o755) }
+    let service = RemovalService(policy: box.policy, trasher: FolderTrasher(folder: box.places.trash), history: box.history, helper: FakeFinder(inner: FolderTrasher(folder: box.places.trash)))
+    let report = service.remove([box.item(app, .app)])
+    guard let entry = report.removed.first else { return expect(false, "Entfernt: \(report.failed.map(\.message))") }
+    expect(!entry.trashPath.hasSuffix("/Notizblock.app"), "Anderer Name im Papierkorb")
+    try service.restore(entry, asksFinder: true)
+    expect(exists(app.appending(path: "Contents/Info.plist")), "Alter Name")
+}
+
+section("Der Finder wird nur gefragt, wenn es nötig ist") { box in
+    struct Never: PrivilegedMover {
+        func trash(_ url: URL) throws -> URL { expect(false, "Finder gefragt für \(url.lastPathComponent)"); throw Obstacle.cancelled }
+        func move(_ url: URL, into folder: URL) throws { expect(false, "Finder gefragt für \(url.lastPathComponent)") }
+    }
+    struct Protected: Trasher { func trash(_ url: URL) throws -> URL { throw CocoaError(.fileWriteNoPermission) } }
+    let own = box.app("Eigenes", "de.beispiel.eigenes"), other = box.app("Anderes", "de.beispiel.anderes"), locked = box.app("Fest", "de.beispiel.fest")
+    let file = box.file("Home/Documents/Film.mov")
+    var service = RemovalService(policy: box.policy, trasher: FolderTrasher(folder: box.places.trash), history: box.history, helper: Never())
+    let report = service.remove([box.item(own, .app)])
+    expect(report.removed.count == 1, "Eigenes Programm geht direkt")
+    for entry in report.removed { try service.restore(entry) }
+    expect(exists(own), "Und direkt zurück")
+
+    service = RemovalService(policy: box.policy, trasher: Protected(), history: box.history, helper: Never())
+    let blocked = service.remove([box.item(other, .app)]).failed.first
+    expect(blocked?.obstacle == .appManagement && blocked?.obstacle?.settings == "Privacy_AppBundles", "App-Verwaltung aus: \(String(describing: blocked?.obstacle))")
+    chflags(locked.path, UInt32(UF_IMMUTABLE))
+    defer { chflags(locked.path, 0) }
+    let fixed = service.remove([box.item(locked, .app)]).failed.first
+    expect(fixed?.obstacle == .locked && fixed?.needsPermission == false, "Geschützt: \(String(describing: fixed?.obstacle))")
+    let personal = service.remove([box.item(file, .personalFile)]).failed.first
+    expect(personal?.obstacle == .fullAccess && personal?.obstacle?.settings == "Privacy_AllFiles", "Persönliche Datei: \(String(describing: personal?.obstacle))")
+}
+
+section("Auftrag an den Finder") { box in
+    // Empfänger ist die Prüfung selbst. So lässt sich der Auftrag ansehen, ohne dass der echte Finder etwas tut.
+    final class Receiver: NSObject {
+        let trash: URL
+        var answer: Int32 = 0, seen: [String] = []
+        init(trash: URL) { self.trash = trash }
+        @objc func handle(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+            let url = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.fileURLValue
+            let folder = event.paramDescriptor(forKeyword: 0x696E_7368)?.fileURLValue
+            seen.append("\(url?.lastPathComponent ?? "–")>\(folder?.lastPathComponent ?? "–")")
+            guard answer == 0, let url else { return reply.setParam(NSAppleEventDescriptor(int32: answer), forKeyword: AEKeyword(keyErrorNumber)) }
+            try? FileManager.default.moveItem(at: url, to: (folder ?? trash).appending(path: folder == nil ? "Anders \(url.lastPathComponent)" : url.lastPathComponent))
+        }
+    }
+    func wait<T: Sendable>(_ body: @escaping @Sendable () throws -> T) -> Result<T, Error> {
+        nonisolated(unsafe) var result: Result<T, Error>?
+        let done = DispatchSemaphore(value: 0)
+        Thread.detachNewThread { result = Result { try body() }; done.signal() }
+        let end = Date().addingTimeInterval(10)
+        while done.wait(timeout: .now()) == .timedOut, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        return result ?? .failure(Obstacle.noAnswer)
+    }
+    let trash = box.root.appending(path: "Korb")
+    try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+    let receiver = Receiver(trash: trash), manager = NSAppleEventManager.shared(), mover = FinderMover(receiver: getpid())
+    for id: AEEventID in [0x6465_6C6F, 0x6D6F_7665] { manager.setEventHandler(receiver, andSelector: #selector(Receiver.handle), forEventClass: 0x636F_7265, andEventID: id) }
+    let app = box.app("Wegwerf", "de.beispiel.wegwerf"), folder = app.deletingLastPathComponent()
+    receiver.answer = -128
+    if case .failure(let error) = wait({ try mover.trash(app) }) { expect(error as? Obstacle == .cancelled && exists(app), "Abgebrochen: \(error)") } else { expect(false, "Abbruch bemerkt") }
+    receiver.answer = -10010
+    if case .failure(let error) = wait({ try mover.trash(app) }) { expect(error as? Obstacle == .finder(-10010), "Fehler weitergegeben: \(error)") } else { expect(false, "Fehler bemerkt") }
+    receiver.answer = 0
+    let moved = try wait { try mover.trash(app) }.get()
+    expect(moved.lastPathComponent == "Anders Wegwerf.app" && exists(moved) && !exists(app), "Neuer Name erkannt: \(moved.path)")
+    try wait { try mover.move(moved, into: folder) }.get()
+    expect(exists(folder.appending(path: "Anders Wegwerf.app")), "Zurück")
+    expect(receiver.seen.last == "Anders Wegwerf.app>Applications", "Ziel im Auftrag: \(receiver.seen)")
+    expect(FinderMover.obstacle(-1743) == .automation && FinderMover.obstacle(-1712) == .noAnswer, "Fehlernummern")
+}
+
 section("Autostart verständlich erklärt") { box in
     func agent(_ label: String, _ extra: [String: Any]) {
         let plist = try! PropertyListSerialization.data(fromPropertyList: ["Label": label].merging(extra) { $1 }, format: .xml, options: 0)
@@ -518,7 +660,7 @@ section("Autostart verständlich erklärt") { box in
     let items = StartupScanner(places: box.places).scan(apps: AppScanner(places: box.places).installed().filter { $0.url == app })
     expect(items.count == 2 && items[0].programMissing && items[0].canRemove && !items[0].canPause, "Verwaister Eintrag zuerst")
     guard items.count == 2 else { return }
-    expect(items[1].owner == "Notizblock" && items[1].purpose.contains("Updates") && items[1].timing.contains("alle 2 Stunden"),
+    expect(items[1].owner == "Notizblock" && items[1].purpose.text.contains("Updates") && items[1].timing.text.contains("alle 2 Stunden"),
            "Erklärung: \(items[1].owner), \(items[1].purpose), \(items[1].timing)")
     expect(StartupScanner.owner(label: "x.y", program: "/Applications/Mein Tool.app/Contents/MacOS/h", apps: []) == "Mein Tool", "Name aus Pfad")
     let zweites = box.app("Rechenheft", "de.beispiel.heft")
@@ -627,11 +769,49 @@ section("Erklärungen") { box in
     }
     let settings = Explanation.leftover(URL(filePath: "/x/Unbekannt/y"), app: "Muster").effect
     for area in SafetyPolicy.leftoverFolders where !area.hasPrefix("Preferences") { expect(Explanation.leftover(box.home.appending(path: "Library/\(area)/y"), app: "Muster").effect != settings, "Eigener Text für \(area)") }
-    for name in ["JetBrains", "Google", "ms-playwright"] { expect(Explanation.cleanup(.caches, url: URL(filePath: "/x/\(name)"), title: name).warning != nil, "Warnung bei \(name)") }
-    expect(Explanation.trash(box.home, from: nil).isFinal && Explanation.file(box.home, isInCloud: true).warning!.contains("allen deinen Geräten"), "Endgültiges und iCloud werden benannt")
+    for name in ["JetBrains", "Google", "ms-playwright"] { expect(Explanation.cleanup(.caches, url: URL(filePath: "/x/\(name)"), title: Phrase(name)).warning != nil, "Warnung bei \(name)") }
+    expect(Explanation.trash(box.home, from: nil).isFinal && Explanation.file(box.home, isInCloud: true).warning!.text.contains("allen deinen Geräten"), "Endgültiges und iCloud werden benannt")
     _ = box.file("Home/Library/Caches/de.beispiel.app/gross.db", Data(count: 90_000)); _ = box.file("Home/Library/Caches/de.beispiel.app/klein.db", Data(count: 10))
     let peek = try ContentPeek.read(box.home.appending(path: "Library/Caches/de.beispiel.app"), limit: 1)
     expect(peek?.parts.map(\.name) == ["gross.db"] && peek?.others == 1 && peek?.files == 2, "Zeigt den echten Inhalt")
+}
+
+section("Sprache") { box in
+    let name = "app.abucleaner.test.\(UUID().uuidString)", store = UserDefaults(suiteName: name)!
+    defer { store.removePersistentDomain(forName: name); Language.current = .german }
+    expect(Language.saved(in: store) == .english && Language.saved(in: nil) == .english, "Ohne Wahl ist die App englisch")
+    store.set("fr", forKey: Language.key)
+    expect(Language.saved(in: store) == .english, "Unbekannte Sprache wird englisch")
+    store.set(Language.german.rawValue, forKey: Language.key)
+    expect(Language.saved(in: UserDefaults(suiteName: name)) == .german, "Die Wahl bleibt gespeichert")
+
+    let sizes = P("\(1.5.formatted(.number.locale(Language.current.locale))) GB free", "\(1.5.formatted(.number.locale(Language.current.locale))) GB frei")
+    expect(sizes.english == "1.5 GB free" && sizes.german == "1,5 GB frei", "Jede Fassung mit ihren Zahlen: \(sizes.english), \(sizes.german)")
+    Language.current = .english
+    expect(sizes.text == "1.5 GB free" && L("a", "b") == "a" && CleanupKind.caches.title == "Caches", "Englisch")
+    let failure = Refusal.missing.reason
+    Language.current = .german
+    expect(sizes.text == "1,5 GB frei" && L("a", "b") == "b" && CleanupKind.caches.title == "Zwischenspeicher" && failure.text == "Ist nicht mehr vorhanden.", "Schon Gefundenes wechselt mit")
+
+    // Der Verlauf steht deutsch auf der Festplatte und muss sich vollständig wiedererkennen lassen.
+    var known: [Phrase] = [CleanupItem.loginItem("Muster"), CleanupKind.developer.label(for: CleanupItem.deviceSupport("17.0"))]
+    for kind in CleanupKind.allCases { known.append(kind.label(for: Phrase("Muster"))) }
+    known += CleanupScanner.knownCaches.values.map { CleanupKind.caches.label(for: $0) } + CleanupScanner.developerTitles.values.map { CleanupKind.developer.label(for: $0) }
+    for area in SafetyPolicy.leftoverFolders {
+        known.append(Leftover(url: box.home, area: AppScanner.title(of: area), bytes: 0, certainty: .exact, mayHoldUserData: false, stamp: FileStamp(url: box.home)!).title(app: "Muster"))
+    }
+    for phrase in known where !(phrase.english == "Muster: Caches" || phrase.english == "Muster: Logs") {
+        expect(CleanupItem.phrase(from: phrase.german) == phrase, "Verlauf erkennt „\(phrase.german)“: \(CleanupItem.phrase(from: phrase.german).english)")
+    }
+    expect(CleanupItem.phrase(from: "Mietvertrag.pdf").english == "Mietvertrag.pdf", "Dateinamen bleiben, wie sie sind")
+
+    // Wie in Ausgabe 2.1 gespeichert: Alte Einträge bleiben lesbar und werden übersetzt.
+    let url = box.file("Home/Library/Caches/de.beispiel.app/x.db", Data(count: 10))
+    let folder = url.deletingLastPathComponent()
+    let report = box.service.remove([RemovalItem(url: folder, title: CleanupKind.caches.label(for: Phrase("Muster")), bytes: 10, scope: .cleanup, stamp: FileStamp(url: folder)!)])
+    let saved = try String(contentsOf: box.places.support.appending(path: "verlauf.json"), encoding: .utf8)
+    expect(report.removed.first?.title == "Muster: Zwischenspeicher" && saved.contains("Muster: Zwischenspeicher"), "Auf der Festplatte bleibt das Format gleich")
+    expect(box.history.entries.first?.name.english == "Muster: cache", "Im Verlauf englisch")
 }
 
 if CommandLine.arguments.contains("--echter-papierkorb") {

@@ -34,20 +34,20 @@ struct IntroView: View {
                 HStack(spacing: 10) {
                     IntroProgress(step: step)
                     Spacer()
-                    if step > 0 { Button("Zurück") { model.settings.introStep = step - 1 }.buttonStyle(SideButtonStyle()) }
+                    if step > 0 { Button(L("Back", "Zurück")) { model.settings.introStep = step - 1 }.buttonStyle(SideButtonStyle()) }
                     switch step {
                     case 0:
-                        Button("Überspringen") { model.settings.introStep = IntroSteps.access }.buttonStyle(SideButtonStyle())
-                        Button("Rundgang starten") { model.settings.introStep = 1 }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
+                        Button(L("Skip", "Überspringen")) { model.settings.introStep = IntroSteps.access }.buttonStyle(SideButtonStyle())
+                        Button(L("Start the tour", "Rundgang starten")) { model.settings.introStep = 1 }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
                     case IntroSteps.access:
                         if model.hasFullAccess {
-                            Button("Weiter") { model.settings.introStep = IntroSteps.last }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
+                            Button(L("Next", "Weiter")) { model.settings.introStep = IntroSteps.last }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
                         } else {
-                            Button("Später") { model.settings.introStep = IntroSteps.last }.buttonStyle(SideButtonStyle())
+                            Button(L("Later", "Später")) { model.settings.introStep = IntroSteps.last }.buttonStyle(SideButtonStyle())
                         }
                     default:
-                        Button("Nur öffnen") { finish(analyze: false) }.buttonStyle(SideButtonStyle())
-                        Button("Mac untersuchen") { finish(analyze: true) }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
+                        Button(L("Just open", "Nur öffnen")) { finish(analyze: false) }.buttonStyle(SideButtonStyle())
+                        Button(L("Scan Mac", "Mac untersuchen")) { finish(analyze: true) }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
                     }
                 }
                 .padding(.vertical, 24)
@@ -75,11 +75,11 @@ struct IntroView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 26) {
-            heading("Mehr Platz auf deinem Mac", nil)
+            heading(L("More space on your Mac", "Mehr Platz auf deinem Mac"), nil)
             VStack(alignment: .leading, spacing: 18) {
-                promise(1, "eye", "Du bestätigst alles")
-                promise(2, "arrow.uturn.backward", "Zurückholen aus dem Papierkorb")
-                promise(3, "lock", "Deine Daten bleiben auf dem Mac")
+                promise(1, "eye", L("Nothing happens without your OK", "Du bestätigst alles"))
+                promise(2, "arrow.uturn.backward", L("Restore from the Trash", "Zurückholen aus dem Papierkorb"))
+                promise(3, "lock", L("Your data stays on your Mac", "Deine Daten bleiben auf dem Mac"))
             }
         }
     }
@@ -94,14 +94,14 @@ struct IntroView: View {
 
     private var access: some View {
         VStack(alignment: .leading, spacing: 20) {
-            heading("Zugriff erlauben", "macOS schützt deine Ordner. Nur du kannst sie freigeben.")
+            heading(L("Allow access", "Zugriff erlauben"), L("macOS protects your folders. Only you can open them up.", "macOS schützt deine Ordner. Nur du kannst sie freigeben."))
             AccessGuide().arrives(1)
         }
     }
 
     private var wishes: some View {
         VStack(alignment: .leading, spacing: 20) {
-            heading("Fast fertig", nil)
+            heading(L("Almost done", "Fast fertig"), nil)
             PreferenceToggles().arrives(1)
         }
     }
@@ -119,32 +119,32 @@ struct AccessGuide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if model.hasFullAccess {
-                Notice(symbol: "checkmark.circle.fill", text: "Zugriff erlaubt")
+                Notice(symbol: "checkmark.circle.fill", text: L("Access allowed", "Zugriff erlaubt"))
             } else {
                 if !isInApplications {
                     Notice(symbol: "exclamationmark.circle", tint: Tone.caution,
-                           text: "Zieh Abu Cleaner zuerst in „Programme“ und öffne es dort.") {
-                        Button("Im Finder zeigen") { model.reveal(Bundle.main.bundleURL) }.buttonStyle(SideButtonStyle())
+                           text: L("First drag Abu Cleaner into “Applications” and open it from there.", "Zieh Abu Cleaner zuerst in „Programme“ und öffne es dort.")) {
+                        Button(L("Show in Finder", "Im Finder zeigen")) { model.reveal(Bundle.main.bundleURL) }.buttonStyle(SideButtonStyle())
                     }
                 }
                 VStack(spacing: 0) {
-                    step(1, "Festplattenvollzugriff", nil) {
-                        Button("Öffnen") { model.openSettings(Self.address) }.buttonStyle(MainButtonStyle())
+                    step(1, L("Full Disk Access", "Festplattenvollzugriff"), nil) {
+                        Button(L("Open", "Öffnen")) { model.openSettings(Self.address) }.buttonStyle(MainButtonStyle())
                     }
                     RowDivider()
-                    step(2, "Abu Cleaner einschalten", "Fehlt es? Symbol in die Liste ziehen. Schon an? Erst mit „–“ entfernen.") {
+                    step(2, L("Turn on Abu Cleaner", "Abu Cleaner einschalten"), L("Not there? Drag the icon into the list. Already on? Remove it with “–” first.", "Fehlt es? Symbol in die Liste ziehen. Schon an? Erst mit „–“ entfernen.")) {
                         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
                             .onDrag { NSItemProvider(contentsOf: Bundle.main.bundleURL) ?? NSItemProvider() }
-                            .help("In die Liste der Systemeinstellungen ziehen")
-                            .accessibilityLabel("Abu Cleaner-Symbol zum Ziehen in die Liste")
+                            .help(L("Drag into the list in System Settings", "In die Liste der Systemeinstellungen ziehen"))
+                            .accessibilityLabel(L("Abu Cleaner icon to drag into the list", "Abu Cleaner-Symbol zum Ziehen in die Liste"))
                     }
                     RowDivider()
-                    step(3, "Neu starten", "Es geht hier weiter.") {
-                        Button("Neu starten") { Self.relaunch() }.buttonStyle(SideButtonStyle())
+                    step(3, L("Restart", "Neu starten"), L("You’ll pick up right here.", "Es geht hier weiter.")) {
+                        Button(L("Restart", "Neu starten")) { Self.relaunch() }.buttonStyle(SideButtonStyle())
                     }
                 }
                 .card()
-                Text("Geht auch ohne. Dann fehlen Mail, Fotos und Papierkorb.")
+                Text(L("Works without it too, minus Mail, Photos and the Trash.", "Geht auch ohne. Dann fehlen Mail, Fotos und Papierkorb."))
                     .font(.system(size: 12)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
             }
         }

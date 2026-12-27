@@ -8,6 +8,8 @@ struct SpaceEntry: TimelineEntry {
     var total: Int64 = 0
 
     static func now() -> SpaceEntry {
+        // Dieselbe Sprache wie in der App. Kommt das Widget nicht an die Einstellungen, bleibt es englisch.
+        Language.current = Language.saved(in: UserDefaults(suiteName: "app.abucleaner.mac"))
         let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
         guard let values = try? URL(filePath: "/System/Volumes/Data").resourceValues(forKeys: keys), let total = values.volumeTotalCapacity else {
             return SpaceEntry(date: .now)
@@ -49,9 +51,9 @@ struct SpaceWidgetView: View {
             }
             .frame(height: 74)
             Spacer(minLength: 0)
-            Text(entry.total > 0 ? entry.available.formatted(.byteCount(style: .file).locale(Locale(identifier: "de_DE"))) : "Unbekannt")
+            Text(entry.total > 0 ? entry.available.formatted(.byteCount(style: .file).locale(Language.current.locale)) : L("Unknown", "Unbekannt"))
                 .font(.system(size: 19, weight: .semibold)).minimumScaleFactor(0.7).lineLimit(1).foregroundStyle(.white)
-            Text("verfügbar").font(.system(size: 12)).foregroundStyle(.white.opacity(0.7))
+            Text(L("available", "verfügbar")).font(.system(size: 12)).foregroundStyle(.white.opacity(0.7))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .containerBackground(LinearGradient(colors: LightCore.night.map { Color(cgColor: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing), for: .widget)
@@ -72,10 +74,11 @@ private struct Surface: Shape {
 }
 
 struct SpaceWidget: Widget {
+    init() { Language.current = Language.saved(in: UserDefaults(suiteName: "app.abucleaner.mac")) }
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "freierSpeicher", provider: SpaceProvider()) { SpaceWidgetView(entry: $0) }
-            .configurationDisplayName("Freier Speicher")
-            .description("Zeigt, wie viel Platz auf deinem Mac verfügbar ist.")
+            .configurationDisplayName(L("Free space", "Freier Speicher"))
+            .description(L("Shows how much space is available on your Mac.", "Zeigt, wie viel Platz auf deinem Mac verfügbar ist."))
             .supportedFamilies([.systemSmall])
     }
 }

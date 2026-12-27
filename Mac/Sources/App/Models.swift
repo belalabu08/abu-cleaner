@@ -7,14 +7,14 @@ enum Screen: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .overview: "Übersicht"
-        case .guide: "Bereinigen"
-        case .storage: "Speicher"
-        case .cleanup: "Einzeln aufräumen"
-        case .duplicates: "Doppeltes"
-        case .apps: "Programme"
-        case .care: "Wartung"
-        case .history: "Verlauf"
+        case .overview: L("Overview", "Übersicht")
+        case .guide: L("Clean Up", "Bereinigen")
+        case .storage: L("Storage", "Speicher")
+        case .cleanup: L("Clean up by hand", "Einzeln aufräumen")
+        case .duplicates: L("Duplicates", "Doppeltes")
+        case .apps: L("Apps", "Programme")
+        case .care: L("Maintenance", "Wartung")
+        case .history: L("History", "Verlauf")
         }
     }
     var symbol: String {
@@ -35,11 +35,29 @@ extension Screen {
     /// Eintrag in der Seitenleiste. „Geführt“ und „Einzeln“ sind zwei Ansichten von „Bereinigen“.
     var home: Screen { self == .cleanup ? .guide : self }
 }
-enum CleanTab: String, CaseIterable { case guided = "Geführt", single = "Einzeln" }
-enum StorageTab: String, CaseIterable { case folders = "Ordner", kinds = "Dateitypen", large = "Große Dateien" }
-enum DuplicateTab: String, CaseIterable { case exact = "Gleiche Dateien", photos = "Ähnliche Fotos" }
-enum AppsTab: String, CaseIterable { case installed = "Installiert", startup = "Autostart" }
-enum HistoryTab: String, CaseIterable { case cleaned = "Aufgeräumt", space = "Freier Speicher" }
+/// Eine Auswahl mit sichtbarem Namen in beiden Sprachen.
+protocol Choice: CaseIterable, Hashable where AllCases: RandomAccessCollection { var title: String { get } }
+
+enum CleanTab: Choice {
+    case guided, single
+    var title: String { switch self { case .guided: L("Guided", "Geführt"); case .single: L("One by one", "Einzeln") } }
+}
+enum StorageTab: Choice {
+    case folders, kinds, large
+    var title: String { switch self { case .folders: L("Folders", "Ordner"); case .kinds: L("File types", "Dateitypen"); case .large: L("Large files", "Große Dateien") } }
+}
+enum DuplicateTab: Choice {
+    case exact, photos
+    var title: String { switch self { case .exact: L("Identical files", "Gleiche Dateien"); case .photos: L("Similar photos", "Ähnliche Fotos") } }
+}
+enum AppsTab: Choice {
+    case installed, startup
+    var title: String { switch self { case .installed: L("Installed", "Installiert"); case .startup: L("Startup", "Autostart") } }
+}
+enum HistoryTab: Choice {
+    case cleaned, space
+    var title: String { switch self { case .cleaned: L("Cleaned up", "Aufgeräumt"); case .space: L("Free space", "Freier Speicher") } }
+}
 
 /// Ein abbrechbarer Suchlauf mit klaren Zuständen.
 @Observable @MainActor
@@ -81,9 +99,9 @@ final class Scan<Value: Sendable> {
 }
 
 struct RemovalPlan {
-    var title: String
+    var title: Phrase
     var items: [RemovalItem]
-    var hint: String?
+    var hint: Phrase?
     var risk: Risk { items.map(\.risk).max() ?? .low }
     var bytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
 }
@@ -173,7 +191,7 @@ final class AppModel {
         history = HistoryStore(places: places)
         spaceHistory = SpaceHistory(places: places)
         let trasher: any Trasher = places.isDemo ? FolderTrasher(folder: places.trash) : SystemTrasher()
-        service = RemovalService(policy: policy, trasher: trasher, history: history)
+        service = RemovalService(policy: policy, trasher: trasher, history: history, helper: places.isDemo ? nil : FinderMover())
         storageRoot = places.home
         duplicateFolder = places.home
         guide.model = self
@@ -287,7 +305,7 @@ final class AppModel {
     // MARK: Suchläufe
 
     var runningApps: [RunningApp] {
-        if places.isDemo { return [RunningApp(bundleID: "de.beispiel.wellenfunk", name: "Wellenfunk")] }
+        if places.isDemo { return [RunningApp(bundleID: "com.example.rippleradio", name: "Ripple Radio")] }
         return NSWorkspace.shared.runningApplications.compactMap { app in
             guard let id = app.bundleIdentifier, app.activationPolicy != .prohibited else { return nil }
             return RunningApp(bundleID: id, name: app.localizedName ?? id)
@@ -331,7 +349,7 @@ final class AppModel {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Diesen Ordner ansehen"
+        panel.prompt = L("Look at this folder", "Diesen Ordner ansehen")
         panel.directoryURL = places.home
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if isSearchable(url) { apply(url) }
@@ -339,7 +357,7 @@ final class AppModel {
 
     func isSearchable(_ url: URL) -> Bool {
         if (try? policy.checkSearchFolder(url)) != nil { return true }
-        alert = "„\(url.lastPathComponent)“ kann nicht untersucht werden. Wähle einen Ordner in deinem Benutzerordner oder auf einem externen Laufwerk."
+        alert = L("“\(url.lastPathComponent)” can’t be scanned. Choose a folder in your home folder or on an external drive.", "„\(url.lastPathComponent)“ kann nicht untersucht werden. Wähle einen Ordner in deinem Benutzerordner oder auf einem externen Laufwerk.")
         return false
     }
 
@@ -366,7 +384,7 @@ final class AppModel {
     func confirmEmptying() {
         guard case .trash(let items) = flow else { return }
         let meter = ScanMeter(), emptier = TrashEmptier(places: places)
-        flow = .working(meter, total: items.count, title: "Papierkorb wird geleert")
+        flow = .working(meter, total: items.count, title: L("Emptying Trash", "Papierkorb wird geleert"))
         Task {
             let report = await Task.detached { emptier.delete(items, meter: meter) }.value
             try? history.markEmptied(report.deleted, at: Date())
@@ -397,15 +415,15 @@ final class AppModel {
             do {
                 try await inBackground { if !demo { try CommandRunner.run(command) } }
                 if let index = startup?.firstIndex(where: { $0.id == item.id }) { startup?[index].isPaused = pause }
-            } catch { alert = "Das hat nicht geklappt: \(error.localizedDescription)" }
+            } catch { alert = L("That didn’t work: \(error.localizedDescription)", "Das hat nicht geklappt: \(error.localizedDescription)") }
         }
     }
 
     func reviewOrphan(_ item: StartupItem) {
         guard item.canRemove, let stamp = FileStamp(url: item.url) else { return }
-        review(RemovalPlan(title: "Verwaisten Eintrag entfernen?", items: [
-            RemovalItem(url: item.url, title: "Autostart: \(item.owner)", bytes: Int64(stamp.size), scope: .leftover, stamp: stamp,
-                        note: "Das zugehörige Programm gibt es nicht mehr. Der Eintrag läuft ins Leere.", risk: .low,
+        review(RemovalPlan(title: P("Remove this leftover entry?", "Verwaisten Eintrag entfernen?"), items: [
+            RemovalItem(url: item.url, title: CleanupItem.loginItem(item.owner), bytes: Int64(stamp.size), scope: .leftover, stamp: stamp,
+                        note: P("The app it belongs to is gone. This entry leads nowhere.", "Das zugehörige Programm gibt es nicht mehr. Der Eintrag läuft ins Leere."), risk: .low,
                         about: .orphan(owner: item.owner, program: item.program))]))
     }
 
@@ -414,7 +432,7 @@ final class AppModel {
     func inspect(_ urls: [URL]) {
         let files = urls.filter(\.isFileURL)
         guard !files.isEmpty else { return }
-        guard case .none = flow else { alert = "Schließe zuerst das offene Fenster."; return }
+        guard case .none = flow else { alert = L("Close the open window first.", "Schließe zuerst das offene Fenster."); return }
         settings.introDone = true
         showsSettings = false
         inspected = files
@@ -428,7 +446,7 @@ final class AppModel {
             loadApps()
             while isLoadingApps { try? await Task.sleep(for: .milliseconds(50)) }
             if let app = apps.first(where: { $0.url.resolvingSymlinksInPath().path == path }) { select(app) }
-            else { alert = "„\(url.deletingPathExtension().lastPathComponent)“ liegt nicht im Ordner „Programme“ oder gehört zu macOS." }
+            else { alert = L("“\(url.deletingPathExtension().lastPathComponent)” isn’t in the “Applications” folder, or it’s part of macOS.", "„\(url.deletingPathExtension().lastPathComponent)“ liegt nicht im Ordner „Programme“ oder gehört zu macOS.") }
         }
     }
 
@@ -464,7 +482,7 @@ final class AppModel {
     }
 
     func isRunning(_ app: InstalledApp) -> Bool {
-        if places.isDemo { return app.bundleID == "de.beispiel.wellenfunk" }
+        if places.isDemo { return app.bundleID == "com.example.rippleradio" }
         return NSWorkspace.shared.runningApplications.contains { $0.bundleURL?.standardizedFileURL.path == app.url.standardizedFileURL.path }
     }
 
@@ -483,7 +501,7 @@ final class AppModel {
 
     private func isBlockedByRunningApp(_ plan: RemovalPlan) -> Bool {
         guard let app = selectedApp, plan.items.contains(where: { $0.scope == .app && $0.url == app.url }), isRunning(app) else { return false }
-        alert = "„\(app.name)“ läuft noch. Beende das Programm und versuche es dann erneut."
+        alert = L("“\(app.name)” is still running. Quit it, then try again.", "„\(app.name)“ läuft noch. Beende das Programm und versuche es dann erneut.")
         return true
     }
 
@@ -497,7 +515,7 @@ final class AppModel {
             return
         }
         let meter = ScanMeter(), service = service
-        flow = .working(meter, total: plan.items.count, title: "Wird in den Papierkorb gelegt")
+        flow = .working(meter, total: plan.items.count, title: L("Moving to the Trash", "Wird in den Papierkorb gelegt"))
         Task {
             let report = await Task.detached(priority: .userInitiated) {
                 service.remove(plan.items) { done in meter.update { $0.files = done } }
@@ -508,32 +526,10 @@ final class AppModel {
 
     /// Lässt macOS die nötige Freigabe einholen, statt Rechte zu umgehen.
     func retryWithFinder(_ report: RemovalReport) {
-        let blocked = report.failed.filter(\.needsPermission)
-        flow = .working(ScanMeter(), total: blocked.count, title: "Der Finder verschiebt")
+        let blocked = report.failed.count(where: \.needsPermission), meter = ScanMeter(), service = service
+        flow = .working(meter, total: blocked, title: L("Finder is moving it", "Der Finder verschiebt"))
         Task {
-            var updated = report
-            for failure in blocked {
-                // Reihenfolge wie beim ersten Versuch: erst das Programm, dann seine Dateien.
-                if failure.item.scope == .leftover, let app = updated.failed.first(where: { $0.item.scope == .app }) {
-                    if let index = updated.failed.firstIndex(where: { $0.id == failure.id }) {
-                        updated.failed[index] = RemovalService.skipped(failure.item, because: app)
-                    }
-                    continue
-                }
-                do {
-                    try service.verify(failure.item)
-                    let moved = try await NSWorkspace.shared.recycle([failure.item.url])
-                    guard let target = moved.values.first else { continue }
-                    updated.failed.removeAll { $0.id == failure.id }
-                    service.record(failure.item, at: target, in: &updated)
-                } catch {
-                    guard let index = updated.failed.firstIndex(where: { $0.id == failure.id }) else { continue }
-                    updated.failed[index] = RemovalFailure(
-                        item: failure.item, message: "Auch der Finder durfte das nicht verschieben. Prüfe die Berechtigungen oder entferne es im Finder von Hand.",
-                        needsPermission: false)
-                }
-            }
-            finish(updated)
+            finish(await Task.detached(priority: .userInitiated) { service.retry(report) { done in meter.update { $0.files = done } } }.value)
         }
     }
 
@@ -577,15 +573,31 @@ final class AppModel {
     }
 
     func restore(_ entries: [HistoryEntry]) {
-        var problems: [String] = []
+        var problems: [String] = [], locked: [HistoryEntry] = []
         for entry in entries {
-            do { try service.restore(entry) } catch { problems.append("\(entry.title): \(error.localizedDescription)") }
+            do { try service.restore(entry) }
+            catch Obstacle.owner where !places.isDemo { locked.append(entry) }
+            catch { problems.append("\(entry.name): \(error.localizedDescription)") }
         }
+        restored(entries.count - problems.count - locked.count, problems)
+        guard !locked.isEmpty else { return }
+        // Der Finder fragt nach dem Passwort. Solange bleibt die App bedienbar.
+        let service = service, waiting = locked
+        Task {
+            let late = await Task.detached(priority: .userInitiated) {
+                waiting.compactMap { entry -> String? in
+                    do { try service.restore(entry, asksFinder: true); return nil } catch { return "\(entry.name): \(error.localizedDescription)" }
+                }
+            }.value
+            restored(waiting.count - late.count, late)
+        }
+    }
+
+    private func restored(_ count: Int, _ problems: [String]) {
         historyEntries = history.entries
-        let restored = entries.count - problems.count
         if !problems.isEmpty { alert = problems.prefix(4).joined(separator: "\n\n") }
         // Alte Ergebnisse stimmen nach dem Zurücklegen nicht mehr.
-        if restored > 0 {
+        if count > 0 {
             cleanup.cancel(); cleanup.value = nil
             storage.cancel(); storage.value = nil
             duplicates.cancel(); duplicates.value = nil

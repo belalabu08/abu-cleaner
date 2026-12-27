@@ -82,19 +82,17 @@ enum Tone {
     }
 }
 
-let german = Locale(identifier: "de_DE")
-
 extension Int64 {
-    var asSize: String { formatted(.byteCount(style: .file).locale(german)) }
+    var asSize: String { formatted(.byteCount(style: .file).locale(Language.current.locale)) }
 }
 extension Int {
     func counted(_ one: String, _ many: String) -> String {
-        "\(formatted(.number.locale(german))) \(self == 1 ? one : many)"
+        "\(formatted(.number.locale(Language.current.locale))) \(self == 1 ? one : many)"
     }
 }
 extension Date {
-    var asDay: String { formatted(.dateTime.day().month(.wide).year().locale(german)) }
-    var asMoment: String { formatted(.dateTime.day().month(.wide).year().hour().minute().locale(german)) }
+    var asDay: String { formatted(.dateTime.day().month(.wide).year().locale(Language.current.locale)) }
+    var asMoment: String { formatted(.dateTime.day().month(.wide).year().hour().minute().locale(Language.current.locale)) }
 }
 
 extension Font {
@@ -214,4 +212,8 @@ private struct Spotlight: ViewModifier {
                 else { withAnimation(.easeOut(duration: 0.35)) { point = nil } }
             }
     }
+}
+
+extension Text {
+    init(_ phrase: Phrase) { self.init(verbatim: phrase.text) }
 }

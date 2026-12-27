@@ -97,7 +97,7 @@ internal sealed partial class RecycleSink : IFileOperationProgressSink
     public int ResumeTimer() => 0;
 }
 
-public sealed class NoBinException() : IOException("Hier gibt es keinen Papierkorb, oder das Objekt passt nicht hinein. Abu Cleaner löscht nichts endgültig, deshalb bleibt es liegen.");
+public sealed class NoBinException() : ReportedException(P("There’s no Recycle Bin here, or the item doesn’t fit in it. Abu Cleaner doesn’t delete anything permanently, so it stays where it is.", "Hier gibt es keinen Papierkorb, oder das Objekt passt nicht hinein. Abu Cleaner löscht nichts endgültig, deshalb bleibt es liegen."));
 
 /// <summary>Legt über die Windows-Shell in den Papierkorb, genau wie der Explorer.</summary>
 public sealed partial class SystemTrasher(RecycleBin bin) : ITrasher
@@ -118,7 +118,7 @@ public sealed partial class SystemTrasher(RecycleBin bin) : ITrasher
         worker.Join();
         if (problem is not null) throw problem;
         if (destination is not null && Fs.Exists(destination)) return destination;
-        return bin.Find(path, stamp) ?? throw new IOException("Windows hat das Objekt verschoben, aber nicht gesagt, wohin. Schau im Papierkorb nach.");
+        return bin.Find(path, stamp) ?? throw new ReportedException(P("Windows moved the item but didn’t say where. Check the Recycle Bin.", "Windows hat das Objekt verschoben, aber nicht gesagt, wohin. Schau im Papierkorb nach."));
     }
 
     private static string? Move(string path)
@@ -138,7 +138,7 @@ public sealed partial class SystemTrasher(RecycleBin bin) : ITrasher
             if (sink.WouldDelete) throw new NoBinException();
             if (sink.Result is < 0 and var failed) Marshal.ThrowExceptionForHR(failed);
             Marshal.ThrowExceptionForHR(result);
-            if (aborted != 0 || Fs.Exists(path)) throw new IOException("Windows hat das Verschieben abgebrochen. Vielleicht ist noch ein Programm damit beschäftigt.");
+            if (aborted != 0 || Fs.Exists(path)) throw new ReportedException(P("Windows stopped the move. An app may still be using it.", "Windows hat das Verschieben abgebrochen. Vielleicht ist noch ein Programm damit beschäftigt."));
             return sink.Destination;
         }
         finally { if (started >= 0) CoUninitialize(); }

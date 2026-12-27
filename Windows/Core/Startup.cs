@@ -14,8 +14,8 @@ public sealed record StartupItem
     public RegistryData? Data { get; init; }
     public string? Program { get; init; }
     public required string Owner { get; init; }
-    public required string Purpose { get; init; }
-    public required string Timing { get; init; }
+    public required Phrase Purpose { get; init; }
+    public required Phrase Timing { get; init; }
     public required StartupScope Scope { get; init; }
     public bool ProgramMissing { get; init; }
     public bool IsPaused { get; init; }
@@ -79,7 +79,7 @@ public sealed class StartupScanner(Places places, IRegistry registry)
         items.Add(new StartupItem
         {
             File = file, Place = place, Label = label, Data = data, Program = program, Scope = scope, Owner = OwnerOf(label, program, apps), Purpose = PurposeOf(label, program),
-            Timing = scope == StartupScope.System ? "Startet mit dem PC." : "Startet, wenn du dich anmeldest.",
+            Timing = scope == StartupScope.System ? P("Starts with the PC.", "Startet mit dem PC.") : P("Starts when you log in.", "Startet, wenn du dich anmeldest."),
             ProgramMissing = CommandLines.IsMissing(program), IsPaused = IsOff(paused?.GetValueOrDefault(label)),
         });
     }
@@ -113,15 +113,15 @@ public sealed class StartupScanner(Places places, IRegistry registry)
         return name.Length == 0 ? label : char.ToUpper(name[0]) + name[1..];
     }
 
-    public static string PurposeOf(string label, string? program)
+    public static Phrase PurposeOf(string label, string? program)
     {
         var text = (label + " " + (program ?? "").Split('\\', '/')[^1]).ToLowerInvariant();
         bool Mentions(params string[] words) => words.Any(text.Contains);
-        if (Mentions("update", "upgrade")) return "Vermutlich für Updates.";
-        if (Mentions("sync", "cloud", "drive", "backup")) return "Vermutlich für Abgleich oder Sicherung.";
-        if (Mentions("vpn", "network", "proxy")) return "Vermutlich fürs Netzwerk.";
-        if (Mentions("print", "scan", "driver", "audio", "graphic")) return "Vermutlich für ein Gerät.";
-        if (Mentions("helper", "agent", "launcher", "service", "tray")) return "Hilft im Hintergrund.";
-        return "Zweck unklar.";
+        if (Mentions("update", "upgrade")) return P("Probably for updates.", "Vermutlich für Updates.");
+        if (Mentions("sync", "cloud", "drive", "backup")) return P("Probably for syncing or backup.", "Vermutlich für Abgleich oder Sicherung.");
+        if (Mentions("vpn", "network", "proxy")) return P("Probably for networking.", "Vermutlich fürs Netzwerk.");
+        if (Mentions("print", "scan", "driver", "audio", "graphic")) return P("Probably for a device.", "Vermutlich für ein Gerät.");
+        if (Mentions("helper", "agent", "launcher", "service", "tray")) return P("Helps in the background.", "Hilft im Hintergrund.");
+        return P("Purpose unclear.", "Zweck unklar.");
     }
 }

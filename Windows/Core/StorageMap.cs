@@ -6,8 +6,8 @@ public static class FileKinds
 {
     public static string Title(this FileKind kind) => kind switch
     {
-        FileKind.Video => "Videos", FileKind.Photo => "Fotos und Bilder", FileKind.Music => "Musik und Ton", FileKind.Document => "Dokumente",
-        FileKind.Archive => "Archive und Installationsdateien", _ => "Anderes",
+        FileKind.Video => "Videos", FileKind.Photo => L("Photos and images", "Fotos und Bilder"), FileKind.Music => L("Music and audio", "Musik und Ton"), FileKind.Document => L("Documents", "Dokumente"),
+        FileKind.Archive => L("Archives and installers", "Archive und Installationsdateien"), _ => L("Other", "Anderes"),
     };
     private static readonly Dictionary<string, FileKind> Table = Build();
     private static Dictionary<string, FileKind> Build()

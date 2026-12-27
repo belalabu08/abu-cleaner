@@ -5,6 +5,8 @@ using AbuCleaner.Tests;
 using static AbuCleaner.Tests.Check;
 
 Console.OutputEncoding = Encoding.UTF8;
+// Die Prüfung läuft auf Deutsch, der Abschnitt „Sprachen“ prüft beide.
+Current = Language.German;
 if (Places.Argument(args, "--demo-anlegen") is { } demo) { DemoData.Create(demo); return 0; }
 Console.WriteLine($"Abu Cleaner: Prüfung auf {RuntimeInformation.OSDescription}\nAlles passiert mit eigenen Testdateien, deine Dateien bleiben unberührt.\n");
 
@@ -54,7 +56,7 @@ Section("Sicherheitsregeln: Verweise auf andere Orte", box =>
 Section("Sicherheitsregeln: Aufräumen, Programme, Reste", box =>
 {
     var p = box.Policy;
-    void Allowed(string path, RemovalScope scope) { try { p.Check(path, scope); Expect(true, ""); } catch (RefusalException error) { Expect(false, $"{path}: {error.Reason}"); } }
+    void Allowed(string path, RemovalScope scope) { try { p.Check(path, scope); Expect(true, ""); } catch (RefusalException error) { Expect(false, $"{path}: {error.Refusal}"); } }
     Allowed(box.Folder("Home/AppData/Local/Google/Chrome/User Data/Profile 1/Cache/a"), RemovalScope.Cleanup);
     Allowed(box.Folder("Home/AppData/Local/npm-cache/_cacache/a"), RemovalScope.Cleanup);
     Allowed(box.Folder("Home/AppData/Roaming/Funk/logs/a.log"), RemovalScope.Cleanup);
@@ -118,7 +120,7 @@ Section("Geänderte Dateien bleiben liegen", box =>
     File.WriteAllText(path, "inzwischen weitergeschrieben");
     var report = box.Service.Remove([item]);
     Expect(report.Removed.Count == 0 && report.Failed.Count == 1 && Fs.Exists(path), "Nicht entfernt");
-    Expect(report.Failed[0].Message == new RefusalException(Refusal.Changed).Message, "Grund genannt");
+    Expect(report.Failed[0].Message.Text == new RefusalException(Refusal.Changed).Message, "Grund genannt");
 });
 
 Section("Beschädigter Verlauf geht nicht verloren", box =>
@@ -262,7 +264,7 @@ Section("Temporäre Dateien und Vorschläge", box =>
     box.File("Home/AppData/Local/Temp/gemischt/alt.bin", big, 20); box.File("Home/AppData/Local/Temp/gemischt/neu.bin", big, 1);
     box.File("Home/Downloads/Alt.exe", big, 40);
     var items = new CleanupScanner(box.Places).Scan([], new ScanMeter());
-    Expect(items.Where(item => item.Kind == CleanupKind.Temporary).Select(item => item.Title).SequenceEqual(["rest.bin"]), "Nur Altes");
+    Expect(items.Where(item => item.Kind == CleanupKind.Temporary).Select(item => item.Title.Text).SequenceEqual(["rest.bin"]), "Nur Altes");
     var list = Advisor.Suggestions(items, null, [], [], new Dictionary<string, long>());
     Expect(list.Select(item => item.Kind).SequenceEqual([SuggestionKind.Rebuildable, SuggestionKind.Installers]) && list[0].Risk == Risk.Low, "Vorschläge nach Risiko");
     Expect(Advisor.Suggestions([], null, null, [], new Dictionary<string, long>()).Count == 0, "Ohne Anlass kein Vorschlag");
@@ -286,7 +288,7 @@ void FillGuided(Box box)
     box.File("Home/Documents/Vertrag.pdf", Box.Bytes(1_500_000, 5), 50); box.File("Home/Downloads/Vertrag (1).pdf", Box.Bytes(1_500_000, 5));
     new FolderTrasher(box.Places.DemoBin!).Trash(box.File("Home/Documents/alt.txt", Box.Bytes(10_000, 6)));
     var run = new RegistryPlace(Hive.User, StartupScanner.Run);
-    box.Registry.Set(run, "Tot", new RegistryData(Text: $"\"{box.At("Programme/weg/dienst.exe")}\" --start"));
+    box.Registry.Set(run, "Tot", new RegistryData(Text: $"\"{box.At("Program Files/weg/dienst.exe")}\" --start"));
     box.Registry.Set(run, "Extern", new RegistryData(Text: isWindows ? @"Q:\Weg\dienst.exe" : "Q:\\Weg\\dienst.exe"));
 }
 HashSet<string> Names(Box box, GuidedFindings found, GuidedKind kind) => (found.Groups.FirstOrDefault(group => group.Kind == kind)?.Items ?? []).Select(item => item.Delete is { } trash ? trash.Name : item.Move!.Startup is { } startup ? startup.Label : Where(box, item.Path)).ToHashSet();
@@ -328,7 +330,7 @@ Section("Geführt: Bereinigen, freigeben, zurücklegen", box =>
     Expect(items.All(item => Stands(box, item)), "Suche verändert nichts");
     var safe = items.Where(item => item.Preselected).ToList();
     var report = box.Cleaner.Run(safe, Box.OpenApp, new ScanMeter());
-    Expect(report.Removal.Failed.Count == 0 && report.Removal.Removed.Count == safe.Count && report.Trash.Deleted.Count == 0, $"Auswahl verschoben: {List(report.Removal.Failed.Select(failure => failure.Message))}");
+    Expect(report.Removal.Failed.Count == 0 && report.Removal.Removed.Count == safe.Count && report.Trash.Deleted.Count == 0, $"Auswahl verschoben: {List(report.Removal.Failed.Select(failure => failure.Message.Text))}");
     Expect(safe.All(item => !Stands(box, item)) && items.Where(item => !item.Preselected).All(item => Stands(box, item)), "Nicht Gewähltes bleibt");
     var back = report.Removal.Removed.First(entry => entry.Kind == HistoryKind.File); var startup = report.Removal.Removed.First(entry => entry.Kind == HistoryKind.Startup);
     box.Service.Restore(back); box.Service.Restore(startup);
@@ -364,7 +366,7 @@ Section("Geführt: nichts da, Fehler, Abbruch", box =>
         // Wine verschiebt Ordner auch dann, wenn darin eine Datei geöffnet ist. Windows verweigert das.
         if (WindowsOnly.IsWine) { Skip("Ordner mit geöffneter Datei"); return; }
         Expect(report.Removal.Removed.Select(entry => entry.Title).SequenceEqual(["Musik: Zwischenspeicher"]), $"Rest läuft weiter: {List(report.Removal.Removed.Select(entry => entry.Title))}");
-        Expect(report.Removal.Failed.Count == 4, $"Vier Gründe: {List(report.Removal.Failed.Select(failure => failure.Message))}");
+        Expect(report.Removal.Failed.Count == 4, $"Vier Gründe: {List(report.Removal.Failed.Select(failure => failure.Message.Text))}");
         Expect(Fs.Exists(logs), "Gesperrtes bleibt");
     }
     using var stopped = new CancellationTokenSource(); stopped.Cancel();
@@ -415,7 +417,7 @@ Section("Programme und Reste", box =>
     box.Registry.Set(AppScanner.Lists[0].Sub("Update"), "DisplayName", new RegistryData(Text: "Notizblock Update")); // ohne Deinstallation
     foreach (var path in new[] { "Roaming/Notizblock/daten", "Local/Notizblock/a", "Roaming/Notizblock Pro/daten", "Roaming/Notizblock Beta/a", "Local/Microsoft/Notizblock/a", "Local/Beispiel Software/Notizblock/a", "Local/Beispiel Software/Anderes/a" }) box.File("Home/AppData/" + path);
     ShortcutTarget.Write(Path.Combine(box.Places.StartMenu, "Notizblock.lnk"), Path.Combine(app.Folder!, "Notizblock.exe"));
-    ShortcutTarget.Write(Path.Combine(box.Places.StartMenu, "Fremd.lnk"), box.At("Programme/Werkzeug/Werkzeug.exe"));
+    ShortcutTarget.Write(Path.Combine(box.Places.StartMenu, "Fremd.lnk"), box.At("Program Files/Werkzeug/Werkzeug.exe"));
     var scanner = new AppScanner(box.Places, box.Registry); var apps = scanner.Installed();
     Expect(apps.Select(found => found.Name).SequenceEqual(["Notizblock", "Notizblock Beta", "Werkzeug"]), $"Programme ohne Windows-Teile: {List(apps.Select(found => found.Name))}");
     app = apps[0];
@@ -424,10 +426,10 @@ Section("Programme und Reste", box =>
     Expect(rest.Select(item => Where(box, item.Path)).ToHashSet().SetEquals(["Notizblock", "Beispiel Software/Notizblock", "Microsoft/Windows/Start Menu/Programs/Notizblock.lnk"]) && rest.Count == 4, $"Reste: {List(rest.Select(item => Where(box, item.Path)))}");
     Expect(rest.Where(item => item.IsSafeDefault).All(item => item.Path.EndsWith(".lnk")), "Vorausgewählt ist nur die Verknüpfung");
     var report = box.Service.Remove([.. rest.Select(item => box.Item(item.Path, RemovalScope.Leftover)), Box.Item(app)]);
-    Expect(report.Removed.Count == 5 && report.Failed.Count == 0 && report.Removed[0].Kind == HistoryKind.Program && !report.Removed[0].CanRestore, $"Deinstallation zuerst: {List(report.Failed.Select(failure => failure.Message))}");
+    Expect(report.Removed.Count == 5 && report.Failed.Count == 0 && report.Removed[0].Kind == HistoryKind.Program && !report.Removed[0].CanRestore, $"Deinstallation zuerst: {List(report.Failed.Select(failure => failure.Message.Text))}");
     Expect(!scanner.IsInstalled(app) && Fs.Exists(box.At("Home/AppData/Roaming/Notizblock Pro")), "Nachbarn bleiben");
 
-    box.App("Notizblock", "Eins"); box.App("Notizblock", "Zwei", folder: box.At("Programme/Alt/Notizblock")); box.File("Home/AppData/Roaming/Notizblock/daten");
+    box.App("Notizblock", "Eins"); box.App("Notizblock", "Zwei", folder: box.At("Program Files/Alt/Notizblock")); box.File("Home/AppData/Roaming/Notizblock/daten");
     var twice = scanner.Installed();
     Expect(scanner.Leftovers(twice.First(found => found.Entry.Key.EndsWith("Eins")), twice).Count == 0, "Zweite Installation schützt Daten");
     foreach (var (full, plain) in new[] { ("Notepad++ (64-bit x64)", "Notepad++"), ("VLC media player 3.0.20", "VLC media player"), ("7-Zip 24.08 (x64)", "7-Zip"), ("Audacity version 3.5.1", "Audacity"), ("Office 365", "Office 365") }) Expect(AppScanner.Plain(full) == plain, $"Name ohne Fassung: {AppScanner.Plain(full)}");
@@ -445,33 +447,33 @@ Section("Autostart verständlich erklärt", box =>
 {
     var app = box.App("Notizblock"); box.App("Rechenheft");
     var run = new RegistryPlace(Hive.User, StartupScanner.Run);
-    box.Registry.Set(run, "Weg", new RegistryData(Text: box.At("Programme/weg/dienst.exe") + " /start"));
+    box.Registry.Set(run, "Weg", new RegistryData(Text: box.At("Program Files/weg/dienst.exe") + " /start"));
     box.Registry.Set(run, "Notizblock Updater", new RegistryData(Text: $"\"{Path.Combine(app.Folder!, "Notizblock.exe")}\" --update"));
-    box.Registry.Set(run with { Hive = Hive.Machine }, "Treiber", new RegistryData(Text: box.At("Programme/weg/treiber.exe")));
-    ShortcutTarget.Write(Path.Combine(box.Places.Startup, "Altes Radio.lnk"), box.At("Programme/weg/radio.exe"));
+    box.Registry.Set(run with { Hive = Hive.Machine }, "Treiber", new RegistryData(Text: box.At("Program Files/weg/treiber.exe")));
+    ShortcutTarget.Write(Path.Combine(box.Places.Startup, "Altes Radio.lnk"), box.At("Program Files/weg/radio.exe"));
     var scanner = new StartupScanner(box.Places, box.Registry); var apps = new AppScanner(box.Places, box.Registry).Installed();
     var items = scanner.Scan(apps);
     Expect(items.Count == 4 && items.Take(3).All(item => item.ProgramMissing), $"Verwaiste zuerst: {List(items.Select(item => item.Owner))}");
     Expect(items.Count(item => item.CanRemove) == 2 && items.Single(item => item.Label == "Treiber") is { CanRemove: false, CanPause: false }, "Was für alle gilt, bleibt unangetastet");
     var updater = items[3];
-    Expect(updater.Owner == "Notizblock" && updater.Purpose.Contains("Updates") && updater.CanPause && !updater.IsPaused, $"Erklärung: {updater.Owner}, {updater.Purpose}");
+    Expect(updater.Owner == "Notizblock" && updater.Purpose.Text.Contains("Updates") && updater.CanPause && !updater.IsPaused, $"Erklärung: {updater.Owner}, {updater.Purpose}");
     scanner.Pause(updater, true); Expect(scanner.Scan(apps)[3].IsPaused, "Angehalten");
     scanner.Pause(updater, false); Expect(!scanner.Scan(apps)[3].IsPaused, "Wieder an");
     var link = items.Single(item => item.File is not null); var orphan = GuidedScanner.Orphan(link)!;
     Expect(link.Owner == "Altes Radio" && box.Service.Remove([orphan]).Removed.Count == 1 && !Fs.Exists(link.File!), "Verwaiste Verknüpfung entfernt");
     var dead = GuidedScanner.Orphan(items.Single(item => item.Label == "Weg"))!;
-    box.File("Programme/weg/dienst.exe");
+    box.File("Program Files/weg/dienst.exe");
     Expect(box.Service.Remove([dead]).Removed.Count == 0 && box.Registry.Values(run)!.ContainsKey("Weg"), "Programm wieder da: Eintrag bleibt");
     Expect(StartupScanner.IsOff(new RegistryData(Bytes: [3, 0])) && !StartupScanner.IsOff(new RegistryData(Bytes: [2, 0])) && !StartupScanner.IsOff(new RegistryData(Bytes: [6])) && !StartupScanner.IsOff(null), "Schalter wie im Task-Manager");
 });
 
 Section("Befehlszeilen", box =>
 {
-    var program = box.File("Programme/Mein Tool/start.exe");
+    var program = box.File("Program Files/Mein Tool/start.exe");
     Expect(CommandLines.Parse($"\"{program}\" -a \"b c\"") is { } quoted && quoted.Program == program && quoted.Arguments == "-a \"b c\"", "Mit Anführungszeichen");
     Expect(CommandLines.Parse($"{program} -a")?.Program == program, "Leerzeichen im Pfad ohne Anführungszeichen");
     Expect(CommandLines.Parse("MsiExec.exe /X{1}") is { Program: "MsiExec.exe", Arguments: "/X{1}" } && CommandLines.Parse("") is null && CommandLines.Parse("\"kaputt") is null, "Einfache und kaputte Zeilen");
-    Expect(!CommandLines.IsMissing("dienst.exe") && !CommandLines.IsMissing(@"Q:\weg\x.exe") && CommandLines.IsMissing(box.At("Programme/weg.exe")), "Fehlt nur, wenn das sicher ist");
+    Expect(!CommandLines.IsMissing("dienst.exe") && !CommandLines.IsMissing(@"Q:\weg\x.exe") && CommandLines.IsMissing(box.At("Program Files/weg.exe")), "Fehlt nur, wenn das sicher ist");
     var link = box.At("Home/Documents/x.lnk"); ShortcutTarget.Write(link, @"C:\Programme\Größe – test\x.exe");
     Expect(ShortcutTarget.Read(link) == @"C:\Programme\Größe – test\x.exe" && ShortcutTarget.Read(program) is null, "Verknüpfung gelesen");
     Expect(CommandRunner.Run(isWindows ? [Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c", "echo", "hallo"] : ["/bin/echo", "hallo"]) == "hallo", "Befehl läuft");
@@ -496,7 +498,7 @@ Section("Lange Pfade und besondere Namen", box =>
     var path = Path.Combine(folder, "Übergröße 日本 & 'x' #1.txt"); File.WriteAllText(path, "lang");
     Expect(path.Length > 300 && Fs.Stat(path) is not null && Fs.Canonical(path) is { } real && Fs.Same(real, path), "Über 260 Zeichen gefunden");
     var report = box.Service.Remove([box.Item(path, RemovalScope.PersonalFile)]);
-    Expect(report.Removed.Count == 1, $"Entfernt: {List(report.Failed.Select(failure => failure.Message))}");
+    Expect(report.Removed.Count == 1, $"Entfernt: {List(report.Failed.Select(failure => failure.Message.Text))}");
     if (report.Removed.Count == 1) { box.Service.Restore(report.Removed[0]); Expect(File.ReadAllText(path) == "lang", "Zurückgelegt"); }
 });
 
@@ -568,10 +570,39 @@ Section("Formate", _ =>
     Expect(new DateTime(2026, 3, 5, 9, 7, 0).Moment() == "5. März 2026 um 09:07", "Datum");
 });
 
+Section("Sprachen", box =>
+{
+    void In(Language language, Action body) { var before = Current; Current = language; try { body(); } finally { Current = before; } }
+    Expect(Parse(null) == Language.English && Parse("fr") == Language.English && Parse("de") == Language.German && Language.German.Code() == "de", "Ohne Wahl gilt Englisch");
+    var phrase = P("Two", "Zwei"); In(Language.English, () => Expect(phrase.Text == "Two" && $"{phrase}" == "Two", "Englisch")); Expect(phrase.Text == "Zwei", "Deutsch");
+    In(Language.English, () =>
+    {
+        Expect(1_610_612_736L.Size() == "1.5 GB" && 512L.Size() == "512 bytes" && 0.34.Percent() == "34%" && 0.004.Share() == "< 1%" && 1234.Counted("file", "files") == "1,234 files", "Zahlen");
+        Expect(new DateTime(2026, 3, 5, 9, 7, 0).Moment() == "March 5, 2026 at 9:07 AM" && new DateTime(2026, 3, 5, 14, 7, 0).Moment() == "March 5, 2026 at 2:07 PM", new DateTime(2026, 3, 5, 9, 7, 0).Moment());
+        Expect(box.Places.Name(box.Places.Pictures) == "Pictures" && new RefusalException(Refusal.Changed).Message == new RefusalException(Refusal.Changed).Reason.English, "Orte und Fehler");
+    });
+    // Im Verlauf steht immer dasselbe, egal in welcher Sprache gelöscht wurde
+    void At(string name) { box.File($"Home/AppData/Roaming/{name}/Cache/x", big); box.File($"Home/AppData/Roaming/{name}/Local State"); }
+    List<HistoryEntry> Clean(Language language, string name)
+    {
+        At(name); var path = box.At($"Home/AppData/Roaming/{name}/Cache"); List<HistoryEntry> removed = [];
+        In(language, () => { var report = box.Service.Remove([new RemovalItem { Path = path, Title = CleanupKind.Caches.Label(name), Bytes = 1, Scope = RemovalScope.Cleanup, Stamp = FileStamp.Of(path)! }]); removed = report.Removed; Expect(report.Failed.Count == 0, List(report.Failed.Select(one => one.Message.Text))); });
+        return removed;
+    }
+    var first = Clean(Language.English, "Eins"); var second = Clean(Language.German, "Zwei");
+    Expect(first is [{ Title: "Eins: Zwischenspeicher" }] && second is [{ Title: "Zwei: Zwischenspeicher" }], $"Gespeichert wird die deutsche Fassung wie bisher: {List(first.Concat(second).Select(entry => entry.Title))}");
+    Expect(box.History.Entries.All(entry => entry.Name.English.EndsWith(": cache", StringComparison.Ordinal)), "Gezeigt wird die gewählte");
+    foreach (var (german, english) in new[] { ("Playwright-Browser: Zwischenspeicher", "Playwright browsers: cache"), ("npm: Entwicklerdaten", "npm: developer files"), ("Autostart: Radio", "Login item: Radio"), ("Notizblock: Lokale Programmdaten", "Notizblock: Local app data"), ("Notizblock: Programmdaten", "Notizblock: App data"), ("Brief.pdf", "Brief.pdf") })
+        Expect(Recorded.Phrase(german) is var name && name.German == german && name.English == english, $"{german}: {Recorded.Phrase(german).English}");
+    foreach (var rule in CacheRules.All) Expect(Explanation.Of(new CleanupItem("/x", rule.Kind, rule.Title, rule.Id, 1, true, null, new FileStamp(1, 1, true, 0, 0))) is var about && about.What.English != about.What.German && about.Effect.English != about.Effect.German, $"Erklärung für {rule.Id} in beiden Sprachen");
+    foreach (var task in Maintenance.All) Expect(task.Title.English != task.Title.German && task.Effect.English != task.Effect.German, task.Id);
+    foreach (var refusal in Enum.GetValues<Refusal>()) Expect(new RefusalException(refusal).Reason is var reason && reason.English != reason.German, $"{refusal}");
+});
+
 Section("Erklärungen", box =>
 {
     Expect(Explanation.App("Muster") is { IsFinal: true, Warning: not null }, "Deinstallation ist endgültig");
-    Expect(Explanation.File(box.Places, box.At("Home/Documents/a.pdf"), true).Warning!.Contains("allen deinen Geräten"), "OneDrive wird benannt");
+    Expect(Explanation.File(box.Places, box.At("Home/Documents/a.pdf"), true).Warning!.Text.Contains("allen deinen Geräten"), "OneDrive wird benannt");
     box.File("Home/AppData/Roaming/Muster/Cache/gross.db", new byte[90_000]); box.File("Home/AppData/Roaming/Muster/Cache/klein.db", new byte[10]);
     var peek = ContentPeek.Read(box.At("Home/AppData/Roaming/Muster/Cache"), 1);
     Expect(peek is { Others: 1, Files: 2 } && peek.Parts[0].Name == "gross.db", "Zeigt den echten Inhalt");
