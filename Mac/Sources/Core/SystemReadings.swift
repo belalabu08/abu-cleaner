@@ -11,9 +11,9 @@ enum Metric: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .cpu: "CPU"
         case .memory: "RAM"
-        case .storage: "Speicherplatz"
-        case .network: "Netzwerk"
-        case .battery: "Akku"
+        case .storage: L("Storage space", "Speicherplatz")
+        case .network: L("Network", "Netzwerk")
+        case .battery: L("Battery", "Akku")
         }
     }
 }

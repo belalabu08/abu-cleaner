@@ -11,33 +11,33 @@ enum CleanupKind: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .caches: "Zwischenspeicher"
-        case .logs: "Protokolle"
-        case .temporary: "Temporäre Dateien"
-        case .installers: "Installationsdateien"
-        case .partials: "Abgebrochene Downloads"
-        case .developer: "Entwicklerdaten"
+        case .caches: L("Caches", "Zwischenspeicher")
+        case .logs: L("Logs", "Protokolle")
+        case .temporary: L("Temporary files", "Temporäre Dateien")
+        case .installers: L("Installers", "Installationsdateien")
+        case .partials: L("Unfinished downloads", "Abgebrochene Downloads")
+        case .developer: L("Developer files", "Entwicklerdaten")
         }
     }
 
     var explanation: String {
         switch self {
-        case .caches: "Legen Programme selbst neu an"
-        case .logs: "Alte Aufzeichnungen"
-        case .temporary: "Seit einer Woche unberührt"
-        case .installers: "In „Downloads“, älter als zwei Wochen"
-        case .partials: "Seit einer Woche unfertig"
-        case .developer: "Werden neu geladen, das kann dauern"
+        case .caches: L("Apps recreate these themselves", "Legen Programme selbst neu an")
+        case .logs: L("Old records", "Alte Aufzeichnungen")
+        case .temporary: L("Untouched for a week", "Seit einer Woche unberührt")
+        case .installers: L("In “Downloads”, older than two weeks", "In „Downloads“, älter als zwei Wochen")
+        case .partials: L("Unfinished for a week", "Seit einer Woche unfertig")
+        case .developer: L("Will be downloaded again, which can take a while", "Werden neu geladen, das kann dauern")
         }
     }
 
     /// Eindeutiger Name für Bestätigung und Verlauf.
-    func label(for title: String) -> String {
+    func label(for title: Phrase) -> Phrase {
         switch self {
-        case .caches: "\(title): Zwischenspeicher"
-        case .logs: "\(title): Protokolle"
-        case .temporary: "\(title): temporär"
-        case .developer: "\(title): Entwicklerdaten"
+        case .caches: P("\(title): cache", "\(title): Zwischenspeicher")
+        case .logs: P("\(title): logs", "\(title): Protokolle")
+        case .temporary: P("\(title): temporary", "\(title): temporär")
+        case .developer: P("\(title): developer files", "\(title): Entwicklerdaten")
         case .installers, .partials: title
         }
     }
@@ -57,7 +57,7 @@ enum CleanupKind: String, CaseIterable, Identifiable, Sendable {
 struct CleanupItem: Identifiable, Hashable, Sendable {
     let url: URL
     let kind: CleanupKind
-    let title: String
+    let title: Phrase
     let bytes: Int64
     /// Unbedenklich genug für „Empfohlene auswählen“.
     let recommended: Bool
@@ -76,6 +76,34 @@ struct CleanupItem: Identifiable, Hashable, Sendable {
     }
 }
 
+extension CleanupItem {
+    /// Erkennt die Bezeichnungen, die Abu Cleaner selbst vergibt, in ihrer deutschen Fassung wieder. Dateinamen bleiben, wie sie sind.
+    static func phrase(from german: String) -> Phrase {
+        let fixed = CleanupScanner.developerTitles.values.map { $0 } + CleanupScanner.knownCaches.values.map { $0 }
+        func known(_ text: String) -> Phrase { fixed.first { $0.german == text } ?? deviceSupport(from: text) ?? Phrase(text) }
+        for kind in CleanupKind.allCases {
+            let ending = kind.label(for: Phrase("")).german
+            if !ending.isEmpty, german.hasSuffix(ending), german.count > ending.count { return kind.label(for: known(String(german.dropLast(ending.count)))) }
+        }
+        // Reste eines Programms: „Name: Bereich“.
+        for area in ["Application Support", "Application Scripts", "Caches", "Containers", "Group Containers", "Cookies", "LaunchAgents", "Logs", "Saved Application State", "Preferences"].map(AppScanner.title(of:)) {
+            let ending = ": " + area.german
+            if german.hasSuffix(ending), german.count > ending.count { return Phrase(String(german.dropLast(ending.count)) + ": ") + area }
+        }
+        let startup = loginItem("").german
+        if german.hasPrefix(startup) { return loginItem(String(german.dropFirst(startup.count))) }
+        return known(german)
+    }
+
+    static func deviceSupport(_ version: String) -> Phrase { P("Device support \(version)", "Gerätedaten \(version)") }
+    static func loginItem(_ owner: String) -> Phrase { P("Login item: \(owner)", "Autostart: \(owner)") }
+
+    private static func deviceSupport(from text: String) -> Phrase? {
+        let start = deviceSupport("").german
+        return text.hasPrefix(start) ? deviceSupport(String(text.dropFirst(start.count))) : nil
+    }
+}
+
 struct CleanupScanner: Sendable {
     let places: Places
     var minimumBytes: Int64 = 1_000_000
@@ -86,12 +114,20 @@ struct CleanupScanner: Sendable {
     var isLate: Bool { deadline.map { Date() >= $0 } ?? false }
 
     /// Bekannte Ordner ohne Bundle-Kennung. Unbekannte werden nicht angeboten.
-    static let knownCaches: [String: String] = [
-        "Homebrew": "Homebrew", "pip": "Python (pip)", "Yarn": "Yarn", "pnpm": "pnpm", "node-gyp": "node-gyp",
-        "Google": "Google Chrome", "Firefox": "Firefox", "Mozilla": "Mozilla", "BraveSoftware": "Brave",
-        "Microsoft Edge": "Microsoft Edge", "JetBrains": "JetBrains", "ms-playwright": "Playwright-Browser",
-        "CocoaPods": "CocoaPods", "go-build": "Go", "electron": "Electron", "electron-builder": "Electron Builder",
-        "typescript": "TypeScript",
+    static let knownCaches: [String: Phrase] = [
+        "Homebrew": Phrase("Homebrew"), "pip": Phrase("Python (pip)"), "Yarn": Phrase("Yarn"), "pnpm": Phrase("pnpm"), "node-gyp": Phrase("node-gyp"),
+        "Google": Phrase("Google Chrome"), "Firefox": Phrase("Firefox"), "Mozilla": Phrase("Mozilla"), "BraveSoftware": Phrase("Brave"),
+        "Microsoft Edge": Phrase("Microsoft Edge"), "JetBrains": Phrase("JetBrains"), "ms-playwright": P("Playwright browsers", "Playwright-Browser"),
+        "CocoaPods": Phrase("CocoaPods"), "go-build": Phrase("Go"), "electron": Phrase("Electron"), "electron-builder": Phrase("Electron Builder"),
+        "typescript": Phrase("TypeScript"),
+    ]
+
+    static let developerTitles: [String: Phrase] = [
+        "Library/Developer/Xcode/DerivedData": P("Xcode: build files", "Xcode: Zwischenergebnisse"),
+        "Library/Developer/CoreSimulator/Caches": P("Simulator: cache", "Simulator: Zwischenspeicher"),
+        ".npm/_cacache": Phrase("npm"), ".gradle/caches": Phrase("Gradle"), ".cargo/registry/cache": Phrase("Cargo"),
+        ".cache/pip": Phrase("pip"), ".cache/uv": Phrase("uv"), ".cache/yarn": Phrase("Yarn"), ".cache/deno": Phrase("Deno"),
+        ".cache/electron": Phrase("Electron"), ".cache/pre-commit": Phrase("pre-commit"),
     ]
 
     func scan(running: [RunningApp], names: [String: String] = [:], meter: ScanMeter) throws -> [CleanupItem] {
@@ -114,8 +150,8 @@ struct CleanupScanner: Sendable {
             guard !name.hasPrefix("."), !SafetyPolicy.isApple(name) else { continue }
             let isIdentifier = Self.looksLikeBundleID(name)
             if kind == .caches, !isIdentifier, Self.knownCaches[name] == nil { continue }
-            let title = names[name.lowercased()] ?? Self.knownCaches[name] ?? name
-            let user = Self.user(of: name, title: title, running: running)
+            let title = names[name.lowercased()] .map { Phrase($0) } ?? Self.knownCaches[name] ?? Phrase(name)
+            let user = Self.user(of: name, title: title.german, running: running)
             let recommended = user == nil && (kind == .logs || isIdentifier)
             if let item = make(url, kind: kind, title: title, recommended: recommended, inUseBy: user, meter: meter) {
                 items.append(item)
@@ -139,7 +175,7 @@ struct CleanupScanner: Sendable {
             guard newest > 0, newest <= limit else { continue }
             let name = url.lastPathComponent
             let user = Self.user(of: name, title: name, running: running)
-            if let item = make(url, kind: .temporary, title: name, recommended: user == nil, inUseBy: user, meter: meter) { items.append(item) }
+            if let item = make(url, kind: .temporary, title: Phrase(name), recommended: user == nil, inUseBy: user, meter: meter) { items.append(item) }
         }
         return items
     }
@@ -156,7 +192,7 @@ struct CleanupScanner: Sendable {
             else { continue }
             guard let stamp = FileStamp(url: url), !stamp.isDirectory,
                   now.timeIntervalSince1970 - stamp.modified > days * 86_400 else { continue }
-            if let item = make(url, kind: kind, title: url.lastPathComponent, recommended: false, inUseBy: nil, meter: meter) {
+            if let item = make(url, kind: kind, title: Phrase(url.lastPathComponent), recommended: false, inUseBy: nil, meter: meter) {
                 items.append(item)
             }
         }
@@ -164,29 +200,22 @@ struct CleanupScanner: Sendable {
     }
 
     private func developer(running: [RunningApp], meter: ScanMeter) throws -> [CleanupItem] {
-        let titles = [
-            "Library/Developer/Xcode/DerivedData": "Xcode: Zwischenergebnisse",
-            "Library/Developer/CoreSimulator/Caches": "Simulator: Zwischenspeicher",
-            ".npm/_cacache": "npm", ".gradle/caches": "Gradle", ".cargo/registry/cache": "Cargo",
-            ".cache/pip": "pip", ".cache/uv": "uv", ".cache/yarn": "Yarn", ".cache/deno": "Deno",
-            ".cache/electron": "Electron", ".cache/pre-commit": "pre-commit",
-        ]
         let xcode = running.first { $0.bundleID == "com.apple.dt.Xcode" }?.name
         var items: [CleanupItem] = []
         for path in SafetyPolicy.rebuildableFolders {
             try Task.checkCancellation()
             let user = path.hasPrefix("Library/Developer") ? xcode : nil
-            if let item = make(places.home.appending(path: path), kind: .developer, title: titles[path] ?? path,
+            if let item = make(places.home.appending(path: path), kind: .developer, title: Self.developerTitles[path] ?? Phrase(path),
                                recommended: false, inUseBy: user, meter: meter) { items.append(item) }
         }
         for url in directChildren(of: places.library.appending(path: "Developer/Xcode/iOS DeviceSupport")) {
-            if let item = make(url, kind: .developer, title: "Gerätedaten \(url.lastPathComponent)",
+            if let item = make(url, kind: .developer, title: CleanupItem.deviceSupport(url.lastPathComponent),
                                recommended: false, inUseBy: xcode, meter: meter) { items.append(item) }
         }
         return items
     }
 
-    private func make(_ url: URL, kind: CleanupKind, title: String, recommended: Bool,
+    private func make(_ url: URL, kind: CleanupKind, title: Phrase, recommended: Bool,
                       inUseBy: String?, meter: ScanMeter) -> CleanupItem? {
         // Was die Sicherheitsprüfung ablehnen würde, wird gar nicht erst angeboten.
         guard let stamp = FileStamp(url: url),

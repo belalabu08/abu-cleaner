@@ -2,32 +2,32 @@ import Foundation
 
 struct MaintenanceTask: Identifiable, Sendable {
     let id: String
-    let title: String
-    let purpose: String
-    let effect: String
+    let title: Phrase
+    let purpose: Phrase
+    let effect: Phrase
     let symbol: String
-    let button: String
+    let button: Phrase
     /// Feste Befehle ohne Administratorrechte und ohne Eingaben von außen.
     let commands: [[String]]
 
     static let all: [MaintenanceTask] = [
-        MaintenanceTask(id: "dns", title: "Internetadressen auffrischen",
-                        purpose: "Website nicht gefunden?",
-                        effect: "Verbindungen bleiben bestehen.",
-                        symbol: "network", button: "Auffrischen", commands: [["/usr/bin/dscacheutil", "-flushcache"]]),
-        MaintenanceTask(id: "quicklook", title: "Vorschaubilder erneuern",
-                        purpose: "Vorschaubilder fehlen?",
-                        effect: "Sie entstehen beim nächsten Ansehen neu.",
-                        symbol: "eye", button: "Erneuern",
+        MaintenanceTask(id: "dns", title: P("Refresh internet addresses", "Internetadressen auffrischen"),
+                        purpose: P("Website not found?", "Website nicht gefunden?"),
+                        effect: P("Your connections stay up.", "Verbindungen bleiben bestehen."),
+                        symbol: "network", button: P("Refresh", "Auffrischen"), commands: [["/usr/bin/dscacheutil", "-flushcache"]]),
+        MaintenanceTask(id: "quicklook", title: P("Rebuild thumbnails", "Vorschaubilder erneuern"),
+                        purpose: P("Thumbnails missing?", "Vorschaubilder fehlen?"),
+                        effect: P("They’re recreated the next time you look at a folder.", "Sie entstehen beim nächsten Ansehen neu."),
+                        symbol: "eye", button: P("Rebuild", "Erneuern"),
                         commands: [["/usr/bin/qlmanage", "-r"], ["/usr/bin/qlmanage", "-r", "cache"]]),
-        MaintenanceTask(id: "finder", title: "Finder neu starten",
-                        purpose: "Finder hängt?",
-                        effect: "Laufende Kopiervorgänge brechen ab.",
-                        symbol: "macwindow", button: "Neu starten", commands: [["/usr/bin/killall", "Finder"]]),
-        MaintenanceTask(id: "dock", title: "Dock neu starten",
-                        purpose: "Dock hängt?",
-                        effect: "Minimierte Fenster klappen auf.",
-                        symbol: "dock.rectangle", button: "Neu starten", commands: [["/usr/bin/killall", "Dock"]]),
+        MaintenanceTask(id: "finder", title: P("Restart Finder", "Finder neu starten"),
+                        purpose: P("Finder stuck?", "Finder hängt?"),
+                        effect: P("Any copying in progress will stop.", "Laufende Kopiervorgänge brechen ab."),
+                        symbol: "macwindow", button: P("Restart", "Neu starten"), commands: [["/usr/bin/killall", "Finder"]]),
+        MaintenanceTask(id: "dock", title: P("Restart Dock", "Dock neu starten"),
+                        purpose: P("Dock stuck?", "Dock hängt?"),
+                        effect: P("Minimized windows will open.", "Minimierte Fenster klappen auf."),
+                        symbol: "dock.rectangle", button: P("Restart", "Neu starten"), commands: [["/usr/bin/killall", "Dock"]]),
     ]
 }
 
@@ -35,7 +35,7 @@ struct CommandFailure: LocalizedError {
     let output: String
     let status: Int32
     var errorDescription: String? {
-        output.isEmpty ? "macOS meldete den Fehlercode \(status)." : output
+        output.isEmpty ? L("macOS reported error code \(status).", "macOS meldete den Fehlercode \(status).") : output
     }
 }
 

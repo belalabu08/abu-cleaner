@@ -7,7 +7,7 @@
 set -eu; setopt extendedglob
 export LC_ALL=de_DE.UTF-8 # sonst liest makensis keine Umlaute
 cd "${0:A:h}/.."
-dist="${0:A:h:h:h}/dist"; version=1.1.0
+dist="${0:A:h:h:h}/dist"; version=1.2.0
 export ABU_BUILD="${ABU_BUILD:-$(mktemp -d)}"
 mkdir -p "$ABU_BUILD" "$dist"; work="$(mktemp -d "$ABU_BUILD/paket.XXXXXX")"
 

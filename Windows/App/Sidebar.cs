@@ -29,8 +29,8 @@ public sealed class Sidebar : Decorator
         var lists = new Live(Sections, () => string.Join(",", Shown().SelectMany(section => section.Pages)));
         body.Children.Add(Ui.V(0,
             Ui.H(11, new Live(() => new CoreMark(model.IsAnalyzing.Value || model.Guide.IsBusy ? Mood.Searching : Mood.Awake, 34, false), () => model.IsAnalyzing.Value || model.Guide.IsBusy), Ui.Display("Abu Cleaner", 16, Tone.White)).Left().Pad(8, 48, 0, 22).Arrives(),
-            lists, Ui.Spacer(), new Live(SpaceCard), new Tap(new Border { Background = Brushes.Transparent, Padding = new(10, 8), Child = Ui.H(10, new Icon("gear", 18, Tone.At(Tone.White, .72)), Ui.Text("Einstellungen", 13, Tone.At(Tone.White, .86)).Fill(),
-                model.Places.IsDemo ? Ui.Medium("Demo", 11, Tone.Glow) : null) }, () => model.ShowsSettings.Value = true).Says("Einstellungen").Pad(0, 8, 0, 0)));
+            lists, Ui.Spacer(), new Live(SpaceCard), new Tap(new Border { Background = Brushes.Transparent, Padding = new(10, 8), Child = Ui.H(10, new Icon("gear", 18, Tone.At(Tone.White, .72)), Ui.Text(L("Settings", "Einstellungen"), 13, Tone.At(Tone.White, .86)).Fill(),
+                model.Places.IsDemo ? Ui.Medium("Demo", 11, Tone.Glow) : null) }, () => model.ShowsSettings.Value = true).Says(L("Settings", "Einstellungen")).Pad(0, 8, 0, 0)));
         Child = Ui.Dark(body.Pad(12, 0, Shore, 14));
         LayoutUpdated += (_, _) => Slide(false);
     }
@@ -51,7 +51,7 @@ public sealed class Sidebar : Decorator
     }
 
     /// <summary>Der einfache Modus lässt Bereiche weg, deren Arbeit „Bereinigen“ übernimmt oder die Fachwissen brauchen. Wer über einen Vorschlag dort landet, sieht den Bereich trotzdem.</summary>
-    private IEnumerable<(string? Title, Page[] Pages)> Shown() => new (string? Title, Page[] Pages)[] { (null, [Page.Overview, Page.Guide]), ("Platz finden", [Page.Storage, Page.Duplicates, Page.Apps]), ("PC", [Page.Care, Page.History]) }
+    private IEnumerable<(string? Title, Page[] Pages)> Shown() => new (string? Title, Page[] Pages)[] { (null, [Page.Overview, Page.Guide]), (L("Find space", "Platz finden"), [Page.Storage, Page.Duplicates, Page.Apps]), ("PC", [Page.Care, Page.History]) }
         .Select(section => (section.Title, section.Pages.Where(page => page != Page.Care || !model.Settings.SimpleMode.Value || model.Page.Value == Page.Care).ToArray()));
 
     private Control Sections()
@@ -86,8 +86,8 @@ public sealed class Sidebar : Decorator
         if (model.Volume.Value is not { } volume) return null;
         var used = volume.Used / (double)Math.Max(1, volume.Total);
         var bar = new Bar(used, brush: used > .9 ? new SolidColorBrush(Tone.Hex(0xFFC98A)) : Tone.Slope(new(0, 0), new(1, 0), (Tone.Hex(0x7F8CFF), 0), (Tone.Hex(0x36D6CC), 1))).Tint(Border.BackgroundProperty, Tone.At(Tone.White, .14));
-        var card = new HoverBox(Ui.V(9, Ui.H(5, Ui.Display(volume.Available.Size(), 15, Tone.White), Ui.Text("frei", 12, Tone.At(Tone.White, .72))).Left(), bar));
-        return new Tap(card, () => { model.StorageTab.Value = StorageTab.Folders; model.Open(Page.Storage); }).Tip($"{volume.Used.Size()} von {volume.Total.Size()} belegt").Says($"{volume.Available.Size()} frei von {volume.Total.Size()}").Arrives(8);
+        var card = new HoverBox(Ui.V(9, Ui.H(5, Ui.Display(volume.Available.Size(), 15, Tone.White), Ui.Text(L("free", "frei"), 12, Tone.At(Tone.White, .72))).Left(), bar));
+        return new Tap(card, () => { model.StorageTab.Value = StorageTab.Folders; model.Open(Page.Storage); }).Tip(L($"{volume.Used.Size()} of {volume.Total.Size()} used", $"{volume.Used.Size()} von {volume.Total.Size()} belegt")).Says(L($"{volume.Available.Size()} free of {volume.Total.Size()}", $"{volume.Available.Size()} frei von {volume.Total.Size()}")).Arrives(8);
     }
     private sealed class HoverBox : Border
     {
@@ -114,8 +114,8 @@ public sealed class SideRow : Tap
         this.Says(page.Title());
         Update();
     }
-    private static Control Dot() => new Border { Width = 7, Height = 7, CornerRadius = new(4), VerticalAlignment = VerticalAlignment.Center }.Tint(Border.BackgroundProperty, Tone.Glow).Tip("Sucht gerade");
-    private Control? State() => Sidebar.Status(page) switch { { IsBusy: true } => Dot(), { Found: > 0 and var bytes } => Ui.Medium(bytes.ShortSize(), 11, Tone.At(Tone.White, .82)).Tip($"{bytes.Size()} gefunden"), _ => null };
+    private static Control Dot() => new Border { Width = 7, Height = 7, CornerRadius = new(4), VerticalAlignment = VerticalAlignment.Center }.Tint(Border.BackgroundProperty, Tone.Glow).Tip(L("Scanning", "Sucht gerade"));
+    private Control? State() => Sidebar.Status(page) switch { { IsBusy: true } => Dot(), { Found: > 0 and var bytes } => Ui.Medium(bytes.ShortSize(), 11, Tone.At(Tone.White, .82)).Tip(L($"found {bytes.Size()}", $"{bytes.Size()} gefunden")), _ => null };
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); model.Page.Changed += Update; Update(); }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); model.Page.Changed -= Update; }

@@ -26,7 +26,7 @@ struct RemovalSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(plan.title).font(.display(18)).foregroundStyle(Tone.ink)
-                Text("\(plan.items.count.counted("Objekt", "Objekte")) · \(plan.bytes.asSize). Frei wird der Platz erst beim Leeren des Papierkorbs.")
+                Text(L("\(plan.items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(plan.bytes.asSize). The space is freed once you empty the Trash.", "\(plan.items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(plan.bytes.asSize). Frei wird der Platz erst beim Leeren des Papierkorbs."))
                     .font(.system(size: 13)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 14)
@@ -48,9 +48,9 @@ struct RemovalSheet: View {
                             Spacer(minLength: 8)
                             RiskBadge(risk: item.risk, compact: true)
                             Text(item.bytes.asSize).font(.system(size: 12)).monospacedDigit().foregroundStyle(Tone.ink)
-                            if let about = item.about { AboutButton(title: item.title, url: item.url) { about } }
+                            if let about = item.about { AboutButton(title: item.title.text, url: item.url) { about } }
                             Button { preview = item.url } label: { Image(systemName: "eye") }.buttonStyle(.borderless).foregroundStyle(Tone.inkSoft)
-                                .help("Vorschau").accessibilityLabel("Vorschau von \(item.title)")
+                                .help(L("Preview", "Vorschau")).accessibilityLabel(L("Preview \(item.title)", "Vorschau von \(item.title)"))
                         }
                         .padding(.horizontal, 16).padding(.vertical, 8)
                     }
@@ -58,13 +58,13 @@ struct RemovalSheet: View {
             }
             .card().padding(.horizontal, 24)
             if let hint = plan.hint {
-                Notice(symbol: "exclamationmark.circle", tint: Tone.alert, text: hint).padding(.horizontal, 24).padding(.top, 12)
+                Notice(symbol: "exclamationmark.circle", tint: Tone.alert, text: hint.text).padding(.horizontal, 24).padding(.top, 12)
             }
             HStack {
                 Spacer()
-                Button("Abbrechen") { model.closeFlow() }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
+                Button(L("Cancel", "Abbrechen")) { model.closeFlow() }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
                 // Bewusst ohne Eingabetaste: Entfernen soll nie aus Versehen passieren.
-                Button("In den Papierkorb") { model.confirmRemoval() }.buttonStyle(MainButtonStyle(isRemoval: true))
+                Button(L("Move to Trash", "In den Papierkorb")) { model.confirmRemoval() }.buttonStyle(MainButtonStyle(isRemoval: true))
             }
             .padding(24)
         }
@@ -87,8 +87,8 @@ struct RemovalSheet: View {
         let known = Dictionary(model.historyEntries.filter(\.canRestore).map { ($0.trashPath, $0) }, uniquingKeysWith: { a, _ in a })
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Papierkorb endgültig leeren?").font(.display(18)).foregroundStyle(Tone.ink)
-                Text("\(items.count.counted("Objekt", "Objekte")) · \(items.reduce(0) { $0 + $1.bytes }.asSize). Das lässt sich nicht rückgängig machen.")
+                Text(L("Empty the Trash for good?", "Papierkorb endgültig leeren?")).font(.display(18)).foregroundStyle(Tone.ink)
+                Text(L("\(items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(items.reduce(0) { $0 + $1.bytes }.asSize). This can’t be undone.", "\(items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(items.reduce(0) { $0 + $1.bytes }.asSize). Das lässt sich nicht rückgängig machen."))
                     .font(.system(size: 13)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
             }
             .padding(24)
@@ -100,7 +100,7 @@ struct RemovalSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.url.lastPathComponent).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink).lineLimit(1).truncationMode(.middle)
                                 if let entry = known[item.url.path] {
-                                    Text("Früher in \(URL(filePath: entry.originalPath).deletingLastPathComponent().shortPath(home: model.places.home))")
+                                    Text(L("Was in \(URL(filePath: entry.originalPath).deletingLastPathComponent().shortPath(home: model.places.home))", "Früher in \(URL(filePath: entry.originalPath).deletingLastPathComponent().shortPath(home: model.places.home))"))
                                         .font(.system(size: 11)).foregroundStyle(Tone.inkSoft).lineLimit(1).truncationMode(.middle)
                                 }
                             }
@@ -108,20 +108,20 @@ struct RemovalSheet: View {
                             Text(item.bytes.asSize).font(.system(size: 12)).monospacedDigit().foregroundStyle(Tone.ink)
                             AboutButton(title: item.url.lastPathComponent, url: item.url) { model.aboutTrash(item) }
                             Button { preview = item.url } label: { Image(systemName: "eye") }.buttonStyle(.borderless).foregroundStyle(Tone.inkSoft)
-                                .help("Vorschau").accessibilityLabel("Vorschau von \(item.url.lastPathComponent)")
+                                .help(L("Preview", "Vorschau")).accessibilityLabel(L("Preview \(item.url.lastPathComponent)", "Vorschau von \(item.url.lastPathComponent)"))
                         }
                         .padding(.horizontal, 16).padding(.vertical, 8)
                     }
                 }
             }
             .card().padding(.horizontal, 24)
-            Toggle("Ich brauche nichts davon mehr", isOn: $understood)
+            Toggle(L("I don’t need any of this anymore", "Ich brauche nichts davon mehr"), isOn: $understood)
                 .toggleStyle(.checkbox).font(.system(size: 13)).padding(.horizontal, 24).padding(.top, 14)
             HStack {
-                Button("Im Finder ansehen") { model.openTrash() }.buttonStyle(SideButtonStyle())
+                Button(L("View in Finder", "Im Finder ansehen")) { model.openTrash() }.buttonStyle(SideButtonStyle())
                 Spacer()
-                Button("Abbrechen") { model.closeFlow() }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
-                Button("Endgültig löschen") { model.confirmEmptying() }.buttonStyle(MainButtonStyle(isRemoval: true)).disabled(!understood)
+                Button(L("Cancel", "Abbrechen")) { model.closeFlow() }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
+                Button(L("Delete permanently", "Endgültig löschen")) { model.confirmEmptying() }.buttonStyle(MainButtonStyle(isRemoval: true)).disabled(!understood)
             }
             .padding(24)
         }
@@ -132,13 +132,17 @@ struct RemovalSheet: View {
         VStack(spacing: 14) {
             Spacer()
             Stage(mood: report.failed == 0 ? .content : .awake)
-            Text(report.deleted.isEmpty ? "Nichts gelöscht" : "\(report.bytes.asSize) gelöscht")
+            Text(report.deleted.isEmpty ? L("Nothing deleted", "Nichts gelöscht") : L("\(report.bytes.asSize) deleted", "\(report.bytes.asSize) gelöscht"))
                 .font(.display(18)).foregroundStyle(Tone.ink)
-            Text(report.failed == 0 ? "Der Platz ist frei."
-                 : "\(report.failed.counted("Objekt blieb", "Objekte blieben")) liegen. Leere den Rest im Finder.")
+            Text(report.failed == 0 ? L("The space is free again.", "Der Platz ist frei.")
+                 : L("\(report.failed.counted(L("item stayed", "Objekt blieb"), L("items stayed", "Objekte blieben"))) behind. Empty the rest in Finder.", "\(report.failed.counted(L("item stayed", "Objekt blieb"), L("items stayed", "Objekte blieben"))) liegen. Leere den Rest im Finder."))
                 .font(.system(size: 13)).foregroundStyle(Tone.inkSoft).multilineTextAlignment(.center).frame(maxWidth: 400)
             Spacer()
-            HStack { Spacer(); Button("Fertig") { model.closeFlow() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction) }
+            HStack {
+                if report.failed > 0 { Button(L("Open Trash", "Papierkorb öffnen")) { model.closeFlow(); model.openTrash() }.buttonStyle(SideButtonStyle()) }
+                Spacer()
+                Button(L("Done", "Fertig")) { model.closeFlow() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
+            }
         }
         .padding(24)
     }
@@ -149,7 +153,7 @@ struct RemovalSheet: View {
                 Stage(mood: .searching).padding(.bottom, 14)
                 ProgressView(value: Double(min(meter.snapshot.files, total)), total: Double(max(1, total))).frame(width: 260)
                 Text(title).font(.display(14)).foregroundStyle(Tone.ink)
-                Text("\(min(meter.snapshot.files, total)) von \(total)").font(.system(size: 13)).monospacedDigit().foregroundStyle(Tone.inkSoft)
+                Text(L("\(min(meter.snapshot.files, total)) of \(total)", "\(min(meter.snapshot.files, total)) von \(total)")).font(.system(size: 13)).monospacedDigit().foregroundStyle(Tone.inkSoft)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -161,22 +165,22 @@ struct RemovalSheet: View {
         return VStack(spacing: 14) {
             Spacer(minLength: 0)
             Stage(mood: success ? .content : .awake)
-            Text(success ? "\(report.bytes.asSize) im Papierkorb" : "Nichts entfernt")
+            Text(success ? L("\(report.bytes.asSize) in the Trash", "\(report.bytes.asSize) im Papierkorb") : L("Nothing removed", "Nichts entfernt"))
                 .font(.display(18)).foregroundStyle(Tone.ink)
             if success {
-                Text("Frei wird der Platz erst beim Leeren.")
+                Text(L("The space is freed once you empty it.", "Frei wird der Platz erst beim Leeren."))
                     .font(.system(size: 13)).foregroundStyle(Tone.inkSoft).multilineTextAlignment(.center).frame(maxWidth: 400)
             }
             if report.historyProblem {
-                Notice(symbol: "exclamationmark.triangle", tint: Tone.alert, text: "Verlauf nicht gespeichert. Zurückholen geht nur im Papierkorb.")
+                Notice(symbol: "exclamationmark.triangle", tint: Tone.alert, text: L("History wasn’t saved. You can only restore from the Trash itself.", "Verlauf nicht gespeichert. Zurückholen geht nur im Papierkorb."))
             }
             if !report.failed.isEmpty { failures(report) }
             Spacer(minLength: 0)
             HStack {
-                if success { Button("Rückgängig") { model.closeFlow(); model.restore(report.removed) }.buttonStyle(SideButtonStyle()) }
-                if success { Button("Papierkorb öffnen") { model.openTrash() }.buttonStyle(SideButtonStyle()) }
+                if success { Button(L("Undo", "Rückgängig")) { model.closeFlow(); model.restore(report.removed) }.buttonStyle(SideButtonStyle()) }
+                if success { Button(L("Open Trash", "Papierkorb öffnen")) { model.openTrash() }.buttonStyle(SideButtonStyle()) }
                 Spacer()
-                Button("Fertig") { model.closeFlow() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
+                Button(L("Done", "Fertig")) { model.closeFlow() }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
@@ -184,7 +188,7 @@ struct RemovalSheet: View {
 
     private func failures(_ report: RemovalReport) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(report.failed.count.counted("Objekt blieb", "Objekte blieben")) liegen").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
+            Text(L("\(report.failed.count.counted(L("item stayed", "Objekt blieb"), L("items stayed", "Objekte blieben"))) behind", "\(report.failed.count.counted(L("item stayed", "Objekt blieb"), L("items stayed", "Objekte blieben"))) liegen")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(report.failed) { failure in
@@ -197,11 +201,16 @@ struct RemovalSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 130)
-            if report.failed.contains(where: \.needsPermission) {
+            let pane = report.failed.lazy.compactMap(\.obstacle?.settings).first
+            if pane != nil || report.failed.contains(where: \.needsPermission) {
                 HStack {
-                    Button("Mit Finder versuchen") { model.retryWithFinder(report) }.buttonStyle(SideButtonStyle())
-                        .help("macOS fragt dann selbst nach der nötigen Freigabe")
-                    Button("Berechtigungen") { model.closeFlow(); model.openSettings("x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles") }.buttonStyle(SideButtonStyle())
+                    if report.failed.contains(where: \.needsPermission) {
+                        Button(L("Try with Finder", "Mit Finder versuchen")) { model.retryWithFinder(report) }.buttonStyle(SideButtonStyle())
+                            .help(L("Finder asks for a password if needed", "Der Finder fragt bei Bedarf nach einem Passwort"))
+                    }
+                    if let pane {
+                        Button(L("Open Settings", "Einstellungen öffnen")) { model.closeFlow(); model.openSettings("x-apple.systempreferences:com.apple.preference.security?\(pane)") }.buttonStyle(SideButtonStyle())
+                    }
                 }
             }
         }
@@ -215,21 +224,22 @@ struct SettingsSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Einstellungen").font(.display(18)).foregroundStyle(Tone.ink)
+                    Text(L("Settings", "Einstellungen")).font(.display(18)).foregroundStyle(Tone.ink)
+                    LanguagePicker()
                     LookPicker()
                     PreferenceToggles()
-                    Text("Zugriff").font(.system(size: 15, weight: .semibold)).foregroundStyle(Tone.ink).padding(.top, 4)
+                    Text(L("Access", "Zugriff")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Tone.ink).padding(.top, 4)
                     AccessGuide()
-                    Text("Deine Daten bleiben auf dem Mac. Nur der Netzwerktest nutzt das Internet.")
+                    Text(L("Your data stays on your Mac. Only the network test uses the internet.", "Deine Daten bleiben auf dem Mac. Nur der Netzwerktest nutzt das Internet."))
                         .font(.system(size: 12)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(24)
             }
             .softEdges()
             HStack {
-                Button("Einführung") { model.showsSettings = false; model.settings.introStep = 0; model.settings.introDone = false }.buttonStyle(SideButtonStyle())
+                Button(L("Introduction", "Einführung")) { model.showsSettings = false; model.settings.introStep = 0; model.settings.introDone = false }.buttonStyle(SideButtonStyle())
                 Spacer()
-                Button("Fertig") { model.showsSettings = false }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
+                Button(L("Done", "Fertig")) { model.showsSettings = false }.buttonStyle(MainButtonStyle()).keyboardShortcut(.defaultAction)
             }
             .padding(24)
         }
@@ -258,9 +268,9 @@ struct InspectSheet: View {
             HStack(spacing: 14) {
                 CoreMark(mood: .searching, size: 54)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(urls.count == 1 ? urls[0].lastPathComponent : urls.count.counted("Objekt", "Objekte"))
+                    Text(urls.count == 1 ? urls[0].lastPathComponent : urls.count.counted(L("item", "Objekt"), L("items", "Objekte")))
                         .font(.display(18)).foregroundStyle(Tone.ink).lineLimit(1).truncationMode(.middle)
-                    Text(sizes.count < urls.count ? "Wird gemessen …" : "Belegt \(sizes.values.reduce(0, +).asSize)")
+                    Text(sizes.count < urls.count ? L("Measuring…", "Wird gemessen …") : L("Takes up \(sizes.values.reduce(0, +).asSize)", "Belegt \(sizes.values.reduce(0, +).asSize)"))
                         .font(.system(size: 13)).foregroundStyle(Tone.inkSoft)
                 }
             }
@@ -276,8 +286,8 @@ struct InspectSheet: View {
                             }
                             Spacer()
                             Text(sizes[url]?.asSize ?? "…").font(.system(size: 13)).monospacedDigit().foregroundStyle(Tone.ink)
-                            Button { preview = url } label: { Image(systemName: "eye") }.help("Vorschau").accessibilityLabel("Vorschau von \(url.lastPathComponent)")
-                            Button { model.reveal(url) } label: { Image(systemName: "folder") }.help("Im Finder zeigen").accessibilityLabel("\(url.lastPathComponent) im Finder zeigen")
+                            Button { preview = url } label: { Image(systemName: "eye") }.help(L("Preview", "Vorschau")).accessibilityLabel(L("Preview \(url.lastPathComponent)", "Vorschau von \(url.lastPathComponent)"))
+                            Button { model.reveal(url) } label: { Image(systemName: "folder") }.help(L("Show in Finder", "Im Finder zeigen")).accessibilityLabel(L("Show \(url.lastPathComponent) in Finder", "\(url.lastPathComponent) im Finder zeigen"))
                         }
                         .buttonStyle(.borderless).foregroundStyle(Tone.inkSoft).padding(.horizontal, 16).padding(.vertical, 9)
                     }
@@ -286,36 +296,36 @@ struct InspectSheet: View {
             .frame(maxHeight: 190).fixedSize(horizontal: false, vertical: true).card()
             VStack(spacing: 0) {
                 if let app {
-                    action("square.grid.2x2", "Programm entfernen …") { model.openApp(at: app) }
+                    action("square.grid.2x2", L("Remove app…", "Programm entfernen …")) { model.openApp(at: app) }
                 } else if let folder {
-                    action("internaldrive", "Was braucht Platz?") {
+                    action("internaldrive", L("What’s taking up space?", "Was braucht Platz?")) {
                         guard model.isSearchable(folder) else { return }
                         model.storageTab = .folders; model.screen = .storage; model.scanStorage(folder)
                     }
                     RowDivider()
-                    action("square.on.square", "Gleiche Dateien") {
+                    action("square.on.square", L("Identical files", "Gleiche Dateien")) {
                         guard model.isSearchable(folder) else { return }
                         model.duplicateFolder = folder; model.duplicateTab = .exact; model.screen = .duplicates; model.scanDuplicates()
                     }
                     RowDivider()
-                    action("photo.on.rectangle", "Ähnliche Fotos") {
+                    action("photo.on.rectangle", L("Similar photos", "Ähnliche Fotos")) {
                         guard model.isSearchable(folder) else { return }
                         model.duplicateFolder = folder; model.duplicateTab = .photos; model.screen = .duplicates; model.scanPhotos()
                     }
                 } else if !files.isEmpty {
-                    action("trash", files.count == 1 ? "Datei entfernen …" : "\(files.count) Dateien entfernen …") {
+                    action("trash", files.count == 1 ? L("Remove file…", "Datei entfernen …") : L("Remove \(files.count) files…", "\(files.count) Dateien entfernen …")) {
                         let found = files.compactMap { url -> FoundFile? in
                             var info = stat()
                             return lstat(url.path, &info) == 0 ? FoundFile(url: url, info: info) : nil
                         }
-                        model.review(RemovalPlan(title: "Diese Dateien entfernen?", items: found.map { RemovalItem(file: $0) }, hint: cloudHint(found)))
+                        model.review(RemovalPlan(title: P("Remove these files?", "Diese Dateien entfernen?"), items: found.map { RemovalItem(file: $0) }, hint: cloudHint(found)))
                     }
                 } else {
-                    Text("Bitte nur einen Ordner auf einmal.").font(.system(size: 13)).foregroundStyle(Tone.inkSoft).padding(16)
+                    Text(L("One folder at a time, please.", "Bitte nur einen Ordner auf einmal.")).font(.system(size: 13)).foregroundStyle(Tone.inkSoft).padding(16)
                 }
             }
             .card()
-            HStack { Spacer(); Button("Schließen") { proceed {} }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction) }
+            HStack { Spacer(); Button(L("Close", "Schließen")) { proceed {} }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction) }
         }
         .padding(24).frame(width: 560).background(Backdrop()).tint(Tone.accent)
         .quickLookPreview($preview)

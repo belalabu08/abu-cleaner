@@ -1,0 +1,10 @@
+/* Freigabe-Dialoge zeigt macOS in der Sprache des Systems. */
+"NSDesktopFolderUsageDescription" = "Abu Cleaner misst Dateigrößen und sucht dort nach großen oder doppelten Dateien, wenn du eine Suche startest.";
+"NSDocumentsFolderUsageDescription" = "Abu Cleaner misst Dateigrößen und sucht dort nach großen oder doppelten Dateien, wenn du eine Suche startest.";
+"NSDownloadsFolderUsageDescription" = "Abu Cleaner sucht dort nach alten Installationsdateien und großen oder doppelten Dateien, wenn du eine Suche startest.";
+"NSRemovableVolumesUsageDescription" = "Abu Cleaner durchsucht das Laufwerk, das du ausgewählt hast.";
+"NSNetworkVolumesUsageDescription" = "Abu Cleaner durchsucht das Laufwerk, das du ausgewählt hast.";
+"NSAppDataUsageDescription" = "Abu Cleaner sucht nach Dateien, die zu einem Programm gehören, das du entfernen möchtest.";
+"NSAppleEventsUsageDescription" = "Abu Cleaner bittet den Finder, Programme zu verschieben, für die es ein Administrator-Passwort braucht. Danach fragt der Finder selbst.";
+"NSAppBundlesUsageDescription" = "Abu Cleaner legt Programme in den Papierkorb, die du ausdrücklich dafür ausgewählt hast.";
+"Files and folders" = "Dateien und Ordner";

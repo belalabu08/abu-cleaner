@@ -8,12 +8,12 @@ namespace AbuCleaner.Core;
 public sealed record RemovalItem
 {
     public required string Path { get; init; }
-    public required string Title { get; init; }
+    public required Phrase Title { get; init; }
     public required long Bytes { get; init; }
     public required RemovalScope Scope { get; init; }
     /// <summary>Fehlt nur bei Programmen und Einträgen der Registrierung.</summary>
     public FileStamp? Stamp { get; init; }
-    public string? Note { get; init; }
+    public Phrase? Note { get; init; }
     /// <summary>Bei Duplikaten: die Kopie, die bleibt und noch identisch sein muss.</summary>
     public string? Twin { get; init; }
     /// <summary>Bei ähnlichen Fotos: ein Bild der Gruppe, das bleibt und noch da sein muss.</summary>
@@ -25,13 +25,29 @@ public sealed record RemovalItem
     public StartupItem? Startup { get; init; }
 }
 
+/// <summary>Findet zu einem gespeicherten Titel die englische Fassung. So wechselt auch ein alter Verlauf mit der Sprache.</summary>
+public static class Recorded
+{
+    public static Phrase Phrase(string german)
+    {
+        static Phrase Known(string name) => CacheRules.All.FirstOrDefault(rule => rule.Title.German == name)?.Title ?? new(name, name);
+        foreach (var kind in Enum.GetValues<CleanupKind>())
+            if (kind.Label(new("", "")).German is { Length: > 0 } ending && german.Length > ending.Length && german.EndsWith(ending, StringComparison.Ordinal)) return kind.Label(Known(german[..^ending.Length]));
+        foreach (var area in Leftover.Areas)
+            if (Leftover.Label("", area).German is var ending && german.Length > ending.Length && german.EndsWith(ending, StringComparison.Ordinal)) return Leftover.Label(german[..^ending.Length], area);
+        return GuidedScanner.LoginItem("").German is var start && german.StartsWith(start, StringComparison.Ordinal) ? GuidedScanner.LoginItem(german[start.Length..]) : Known(german);
+    }
+}
+
 public enum HistoryKind { File, Program, Startup }
 
 public sealed record HistoryEntry
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public required DateTime Date { get; init; }
+    /// <summary>Immer die deutsche Fassung, wie schon in älteren Ausgaben. Gezeigt wird <see cref="Name"/>.</summary>
     public required string Title { get; init; }
+    [JsonIgnore] public Phrase Name => Recorded.Phrase(Title);
     public required string OriginalPath { get; init; }
     public required string TrashPath { get; init; }
     public required long Bytes { get; init; }
@@ -109,7 +125,7 @@ public sealed class HistoryStore
 }
 
 /// <param name="NeedsPermission">Windows verweigert den Zugriff. Dann hilft nur der Explorer mit Administratorrechten.</param>
-public sealed record RemovalFailure(RemovalItem Item, string Message, bool NeedsPermission);
+public sealed record RemovalFailure(RemovalItem Item, Phrase Message, bool NeedsPermission);
 
 public sealed class RemovalReport
 {
@@ -122,11 +138,11 @@ public sealed class RemovalReport
 }
 
 public enum RestoreProblem { Gone, Occupied, Replaced }
-public sealed class RestoreException(RestoreProblem problem) : Exception(problem switch
+public sealed class RestoreException(RestoreProblem problem) : ReportedException(problem switch
 {
-    RestoreProblem.Gone => "Das Objekt liegt nicht mehr im Papierkorb. Schau im Explorer nach.",
-    RestoreProblem.Occupied => "Am ursprünglichen Ort liegt inzwischen etwas mit demselben Namen. Es wurde nichts überschrieben.",
-    _ => "Im Papierkorb liegt unter diesem Namen inzwischen etwas anderes. Bitte im Explorer prüfen.",
+    RestoreProblem.Gone => P("The item is no longer in the Recycle Bin. Check in Explorer.", "Das Objekt liegt nicht mehr im Papierkorb. Schau im Explorer nach."),
+    RestoreProblem.Occupied => P("There’s now something with the same name in the original place. Nothing was overwritten.", "Am ursprünglichen Ort liegt inzwischen etwas mit demselben Namen. Es wurde nichts überschrieben."),
+    _ => P("The Recycle Bin now holds something else under this name. Please check in Explorer.", "Im Papierkorb liegt unter diesem Namen inzwischen etwas anderes. Bitte im Explorer prüfen."),
 }) { public RestoreProblem Problem => problem; }
 
 /// <summary>Startet das Deinstallationsprogramm eines Programms und wartet, bis es fertig ist.</summary>
@@ -151,7 +167,7 @@ public sealed class RemovalService(SafetyPolicy policy, ITrasher trasher, Histor
             var item = ordered[index];
             if (item.Scope == RemovalScope.Leftover && report.Failed.FirstOrDefault(failure => failure.Item.Scope == RemovalScope.App) is { } blocked)
             {
-                report.Failed.Add(new(item, $"Blieb liegen, weil „{blocked.Item.Title}“ nicht entfernt wurde.", false));
+                report.Failed.Add(new(item, Both(() => L($"Left in place because “{blocked.Item.Title}” wasn’t removed.", $"Blieb liegen, weil „{blocked.Item.Title}“ nicht entfernt wurde.")), false));
                 continue;
             }
             try
@@ -184,7 +200,7 @@ public sealed class RemovalService(SafetyPolicy policy, ITrasher trasher, Histor
         SafetyPolicy.CheckProgram(app.Entry.Key.Split('\\')[^1], app.Name);
         if (registry.Values(app.Entry) is not { } values || values.GetValueOrDefault("DisplayName")?.Text?.Trim() != app.Name) throw new RefusalException(Refusal.Missing);
         uninstaller.Run(app, cancel);
-        if (registry.Values(app.Entry)?.ContainsKey("DisplayName") == true) throw new IOException("Das Programm ist noch installiert. Seine Daten bleiben deshalb unberührt.");
+        if (registry.Values(app.Entry)?.ContainsKey("DisplayName") == true) throw new ReportedException(P("The app is still installed, so its data wasn’t touched.", "Das Programm ist noch installiert. Seine Daten bleiben deshalb unberührt."));
     }
 
     /// <summary>Nur ein eigener Autostart-Eintrag, der noch genau so dasteht und dessen Programm wirklich fehlt.</summary>
@@ -200,7 +216,7 @@ public sealed class RemovalService(SafetyPolicy policy, ITrasher trasher, Histor
     {
         var entry = new HistoryEntry
         {
-            Date = DateTime.Now, Title = item.Title, OriginalPath = item.Path, TrashPath = destination, Bytes = item.Bytes, Stamp = item.Stamp, Session = Session, Kind = kind,
+            Date = DateTime.Now, Title = item.Title.German, OriginalPath = item.Path, TrashPath = destination, Bytes = item.Bytes, Stamp = item.Stamp, Session = Session, Kind = kind,
             Place = kind == HistoryKind.Startup ? item.Startup?.Place : null, Data = kind == HistoryKind.Startup ? item.Startup?.Data : null,
         };
         report.Removed.Add(entry);
@@ -242,8 +258,8 @@ public sealed class RemovalService(SafetyPolicy policy, ITrasher trasher, Histor
         // 5: Zugriff verweigert, 32 und 33: von einem anderen Programm geöffnet
         var denied = error is UnauthorizedAccessException || isFile && code == 5 || isShell && code is 0x02 or 0x21;
         var busy = isFile && code is 32 or 33 || isShell && code is 0x27 or 0x28;
-        var message = denied ? "Windows erlaubt Abu Cleaner den Zugriff hier nicht." : busy ? "Wird gerade von einem Programm benutzt. Schließ es und versuch es noch mal."
-            : error is COMException ? $"Windows konnte das nicht verschieben (Fehler 0x{error.HResult:X8})." : error.Message;
+        var message = denied ? P("Windows doesn’t allow Abu Cleaner access here.", "Windows erlaubt Abu Cleaner den Zugriff hier nicht.") : busy ? P("Being used by an app right now. Close it and try again.", "Wird gerade von einem Programm benutzt. Schließ es und versuch es noch mal.")
+            : error is COMException ? P($"Windows couldn’t move this (error 0x{error.HResult:X8}).", $"Windows konnte das nicht verschieben (Fehler 0x{error.HResult:X8}).") : Explained.Of(error);
         return new(item, message, denied);
     }
 }

@@ -9,7 +9,7 @@ public enum CleanupKind { Caches, Logs, Temporary, Partials, Installers, Develop
 /// <param name="Base">L = AppData\Local, R = AppData\Roaming, H = Benutzerordner</param>
 /// <param name="Id">Zugehörige Erklärung</param>
 /// <param name="Processes">Laufen diese Programme, bleibt der Ordner liegen</param>
-public sealed record CacheRule(char Base, string Pattern, string Id, string Title, CleanupKind Kind, string[] Processes, bool IsQuick = false)
+public sealed record CacheRule(char Base, string Pattern, string Id, Phrase Title, CleanupKind Kind, string[] Processes, bool IsQuick = false)
 {
     public string Folder(Places places) => Base switch { 'L' => places.Local, 'R' => places.Roaming, _ => places.Home };
 
@@ -63,7 +63,7 @@ public static class CacheRules
         new('L', @"JetBrains\*\caches", "jetbrains", "JetBrains", CleanupKind.Caches, JetBrains),
         new('L', @"JetBrains\*\index", "jetbrains", "JetBrains", CleanupKind.Caches, JetBrains),
         new('L', @"JetBrains\*\log", "log", "JetBrains", CleanupKind.Logs, JetBrains),
-        new('L', @"ms-playwright", "ms-playwright", "Playwright-Browser", CleanupKind.Caches, []),
+        new('L', @"ms-playwright", "ms-playwright", P("Playwright browsers", "Playwright-Browser"), CleanupKind.Caches, []),
 
         new('L', @"npm-cache\_cacache", "npm", "npm", CleanupKind.Developer, []),
         new('L', @"Yarn\Cache", "yarn", "Yarn", CleanupKind.Developer, []),
@@ -77,7 +77,7 @@ public static class CacheRules
         new('L', @"deno", "deno", "Deno", CleanupKind.Developer, ["deno"]),
         new('L', @"go-build", "go-build", "Go", CleanupKind.Developer, []),
         new('L', @"NuGet\v3-cache", "nuget", "NuGet", CleanupKind.Developer, ["devenv"]),
-        new('H', @".nuget\packages", "nuget-pakete", "NuGet-Pakete", CleanupKind.Developer, ["devenv"]),
+        new('H', @".nuget\packages", "nuget-pakete", P("NuGet packages", "NuGet-Pakete"), CleanupKind.Developer, ["devenv"]),
         new('H', @".gradle\caches", "gradle", "Gradle", CleanupKind.Developer, ["studio64", "idea64"]),
         new('H', @".cargo\registry\cache", "cargo", "Cargo", CleanupKind.Developer, []),
         new('H', @".cache\pre-commit", "pre-commit", "pre-commit", CleanupKind.Developer, []),

@@ -19,10 +19,14 @@ plutil -replace 0.BundleIsRelocatable -bool NO $work/teile.plist
 COPYFILE_DISABLE=1 pkgbuild --root $work/root --component-plist $work/teile.plist --install-location /Applications \
   --identifier "$id.pkg" --version "$version" --ownership recommended $work/app.pkg > /dev/null
 
-cat > $work/texte/ende.html <<HTML
-<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>body{font:13px -apple-system,sans-serif}</style></head>
-<body><h3>Abu Cleaner ist installiert</h3><p>Du findest die App in „Programme“. Beim ersten Öffnen zeigt sie dir kurz, was sie kann.</p></body></html>
-HTML
+# Der Installer nimmt den Ordner, der zur Sprache des Macs passt, sonst Englisch.
+closing() {
+  mkdir -p $work/texte/$1.lproj
+  print -r -- "<!DOCTYPE html><html lang=\"$1\"><head><meta charset=\"utf-8\"><style>body{font:13px -apple-system,sans-serif}</style></head>
+<body><h3>$2</h3><p>$3</p></body></html>" > $work/texte/$1.lproj/ende.html
+}
+closing en "Abu Cleaner is installed" "You’ll find it in your Applications folder. The first time you open it, it gives you a quick tour. You can switch to German in Settings."
+closing de "Abu Cleaner ist installiert" "Du findest die App in „Programme“. Beim ersten Öffnen zeigt sie dir kurz, was sie kann. Sie startet auf Englisch. Deutsch stellst du in den Einstellungen ein."
 cat > $work/verteilung.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">

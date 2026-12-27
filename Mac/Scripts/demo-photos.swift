@@ -29,7 +29,7 @@ func save(_ name: String, _ data: Data, daysAgo: Double) {
     try! data.write(to: url)
     try! FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -daysAgo * 86_400)], ofItemAtPath: url.path)
 }
-save("Bergsee.jpg", picture(seed: 11, width: 4800, height: 3200), daysAgo: 200)
-save("Bergsee klein.jpg", picture(seed: 11, width: 1200, height: 800, quality: 0.7), daysAgo: 190)
-save("Bergsee 2.jpg", picture(seed: 11, width: 4200, height: 2800, tint: 0.05, shift: 6), daysAgo: 200)
-for seed in 20..<26 { save("Muster \(seed).jpg", picture(seed: UInt64(seed)), daysAgo: 90) }
+save("Mountain lake.jpg", picture(seed: 11, width: 4800, height: 3200), daysAgo: 200)
+save("Mountain lake small.jpg", picture(seed: 11, width: 1200, height: 800, quality: 0.7), daysAgo: 190)
+save("Mountain lake 2.jpg", picture(seed: 11, width: 4200, height: 2800, tint: 0.05, shift: 6), daysAgo: 200)
+for seed in 20..<26 { save("Pattern \(seed).jpg", picture(seed: UInt64(seed)), daysAgo: 90) }

@@ -59,7 +59,7 @@ public sealed class VesselView : Beacon
         if (showsNames && Motion.Arriving && !Motion.IsStill) { panel.Opacity = 0; panel.AttachedToVisualTree += (_, _) => Motion.Run(panel, .25, x => panel.Opacity = x, delay: Motion.IsReduced ? 0 : .28); }
         Child = panel;
         if (select is not null) Cursor = new Cursor(StandardCursorType.Hand);
-        this.Says("Speicherverteilung: " + string.Join(", ", (capacity is { } total ? [("Frei", Math.Max(0, total - strata.Sum(stratum => stratum.Bytes)))] : Array.Empty<(string, long)>())
+        this.Says(L("Storage breakdown: ", "Speicherverteilung: ") + string.Join(", ", (capacity is { } total ? [(L("Free", "Frei"), Math.Max(0, total - strata.Sum(stratum => stratum.Bytes)))] : Array.Empty<(string, long)>())
             .Concat(strata.Where(stratum => stratum.Title.Length > 0).Select(stratum => (stratum.Title, stratum.Bytes))).Select(part => $"{part.Item1} {part.Item2.Size()}")));
     }
 
@@ -116,7 +116,7 @@ public sealed class TideMarks : Canvas
             Children.Add(line); Children.Add(text);
             return (line, text, from, to);
         }
-        var marks = new[] { Mark(free, "frei", 0, free), Mark(1 - free, "belegt", free, 1) };
+        var marks = new[] { Mark(free, L("free", "frei"), 0, free), Mark(1 - free, L("used", "belegt"), free, 1) };
         SizeChanged += (_, e) =>
         {
             const double half = 17; var height = e.NewSize.Height;

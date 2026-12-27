@@ -8,15 +8,15 @@ public sealed unsafe partial class WindowsUninstaller(IRegistry registry) : IUni
 {
     public void Run(InstalledApp app, CancellationToken cancel)
     {
-        if (CommandLines.Parse(app.Uninstall) is not { } command) throw new IOException("Für dieses Programm ist kein Deinstallationsprogramm eingetragen.");
-        if (CommandLines.IsMissing(command.Program)) throw new IOException("Das Deinstallationsprogramm fehlt. Entferne das Programm über die Windows-Einstellungen.");
+        if (CommandLines.Parse(app.Uninstall) is not { } command) throw new ReportedException(P("No uninstaller is registered for this app.", "Für dieses Programm ist kein Deinstallationsprogramm eingetragen."));
+        if (CommandLines.IsMissing(command.Program)) throw new ReportedException(P("The uninstaller is missing. Remove the app in Windows Settings.", "Das Deinstallationsprogramm fehlt. Entferne das Programm über die Windows-Einstellungen."));
         var arguments = command.Arguments;
         // Bei MSI-Paketen steht hier oft „ändern“ (/I) statt „entfernen“ (/X).
         if (Path.GetFileNameWithoutExtension(command.Program).Equals("msiexec", StringComparison.OrdinalIgnoreCase)) arguments = arguments.Replace("/I{", "/X{", StringComparison.OrdinalIgnoreCase);
         Process? process;
         try { process = Process.Start(new ProcessStartInfo(command.Program, arguments) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(command.Program) is { Length: > 0 } folder && Directory.Exists(folder) ? folder : "" }); }
         // 1223: Die Frage nach Administratorrechten wurde abgelehnt.
-        catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode == 1223) { throw new IOException("Die Frage nach Administratorrechten wurde abgelehnt. Es wurde nichts entfernt."); }
+        catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode == 1223) { throw new ReportedException(P("The request for administrator rights was declined. Nothing was removed.", "Die Frage nach Administratorrechten wurde abgelehnt. Es wurde nichts entfernt.")); }
         if (process is null) return;
         using (process)
         {

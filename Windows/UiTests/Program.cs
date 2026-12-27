@@ -1,5 +1,5 @@
 // Zeichnet jede Ansicht mit Beispieldaten in Bilder, ganz ohne Bildschirm.
-// Aufruf: „Abu Cleaner Bilder“ <Zielordner> --demo <Beispielordner> --teil seiten|weitere|rest|klicks
+// Aufruf: „Abu Cleaner Bilder“ <Zielordner> --demo <Beispielordner> --teil seiten|weitere|rest|klicks|sprache [--sprache de]
 //     oder: „Abu Cleaner Bilder“ --symbole <Zielordner>
 using System.Diagnostics;
 using AbuCleaner.App;
@@ -28,9 +28,9 @@ var target = Path.GetFullPath(args[0]); Directory.CreateDirectory(target);
 var part = Places.Argument(args, "--teil");
 var root = Places.Argument(args, "--demo")!;
 
-Motion.IsStill = true; LightField.Insists = part != "klicks";
+Motion.IsStill = true; LightField.Insists = part is not ("klicks" or "sprache");
 AppBuilder.Configure<Application>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
-var model = AbuCleaner.App.Program.Prepare(Application.Current!, ["--demo", root, "--frei", "34", .. part == "klicks" ? new[] { "--einfuehrung" } : []]);
+var model = AbuCleaner.App.Program.Prepare(Application.Current!, ["--demo", root, "--sprache", Places.Argument(args, "--sprache") ?? "en", "--frei", "34", .. part == "klicks" ? new[] { "--einfuehrung" } : []]);
 Console.WriteLine($"Lichtraum: {LightShader.Problem ?? "in Ordnung"}");
 var window = new MainWindow(); SystemBridge.Window = window; window.Show();
 var problems = 0; var clock = Stopwatch.StartNew();
@@ -75,7 +75,7 @@ if (part == "weitere")
 {
 Go(Page.Duplicates); Photos(); Shot("15-fotos");
 Go(Page.Apps); Until(() => model.Apps.Peek.Count > 0 && !model.IsLoadingApps.Peek, "Programme"); Shot("16-programme");
-model.Select(model.Apps.Peek.First(app => app.Name == "Skizzenbuch")); Until(() => model.Leftovers.State.Peek == ScanState.Done, "Reste"); Shot("17-programm");
+model.Select(model.Apps.Peek.First(app => app.Name == "Doodle Desk")); Until(() => model.Leftovers.State.Peek == ScanState.Done, "Reste"); Shot("17-programm");
 model.AppsTab.Value = AppsTab.Startup; Until(() => model.Startup.Peek is not null, "Autostart"); Shot("18-autostart");
 Go(Page.Care); Pump(10); Shot("19-wartung");
 model.HistoryTab.Value = HistoryTab.Space; Go(Page.History); Shot("20-verlauf-platz"); model.HistoryTab.Value = HistoryTab.Cleaned; Shot("21-verlauf");
@@ -83,11 +83,11 @@ model.HistoryTab.Value = HistoryTab.Space; Go(Page.History); Shot("20-verlauf-pl
 // Blätter und Rückfragen
 Measure(); model.StorageTab.Value = StorageTab.Large;
 var large = model.Storage.Value.Peek!.LargeFiles.Take(3).ToList();
-model.Review(new("Diese Dateien entfernen?", large.Select(file => Files.Removal(file)).ToList(), Files.CloudHint(large))); Pump(); Shot("22-entfernen"); model.CloseFlow();
+model.Review(new(L("Remove these files?", "Diese Dateien entfernen?"), large.Select(file => Files.Removal(file)).ToList(), Files.CloudHint(large))); Pump(); Shot("22-entfernen"); model.CloseFlow();
 model.ReviewTrash(); Until(() => model.Flow.Peek is Flow.Trash, "Papierkorb"); Shot("23-papierkorb"); model.CloseFlow(); Pump();
 model.ShowsSettings.Value = true; Shot("24-einstellungen"); Dark(true); Shot("25-einstellungen-dunkel"); Dark(false); model.ShowsSettings.Value = false;
 model.Inspect([model.Places.Downloads]); Pump(20); Shot("26-ordner-geoeffnet"); model.Inspected.Value = [];
-model.Asks.Value = new("Papierkorb-Inhalt endgültig löschen?", "3 Objekte · 1,2 GB. Das lässt sich nicht rückgängig machen.", "Endgültig löschen", () => { }); Shot("27-rueckfrage"); model.Asks.Value = null;
+model.Asks.Value = new(L("Permanently delete what’s in the Recycle Bin?", "Papierkorb-Inhalt endgültig löschen?"), L("3 items · 1.2 GB. This can’t be undone.", "3 Objekte · 1,2 GB. Das lässt sich nicht rückgängig machen."), L("Delete permanently", "Endgültig löschen"), () => { }); Shot("27-rueckfrage"); model.Asks.Value = null;
 if (large.Count > 0) { model.Preview.Value = model.Photos.Value.Peek?.Groups.FirstOrDefault()?.Photos[0].Path ?? large[0].Path; Pump(40); Shot("28-vorschau"); model.Preview.Value = null; }
 
 }
@@ -125,17 +125,62 @@ bool Tap(string text)
 }
 bool Shows(string text) => tray.GetVisualDescendants().OfType<TextBlock>().Any(block => block.IsEffectivelyVisible && block.Text == text);
 var net = model.Network; net.Rehearsal = TimeSpan.FromSeconds(.4);
-net.Wish = ""; Tap("Netzwerktest"); Right("Test läuft sofort", net.IsRunning && Shows("Test läuft …")); Shot("51-netz-laeuft", tray);
-Tap("Abbrechen"); Right("Abbrechen", net.Now.Peek is NetworkState.Idle && Shows("Bereit")); Pump(200); Right("Abgebrochenes meldet sich nicht mehr", net.Now.Peek is NetworkState.Idle); Shot("52-netz-bereit", tray);
-Tap("Testen"); tray.Toggle(default); Pump(5); Right("Läuft geschlossen weiter", !tray.IsVisible && net.IsRunning); Until(() => !net.IsRunning, "Test im Hintergrund"); Thread.Sleep(400);
-tray.Toggle(new(600, 700)); Pump(20); Right("Ergebnis beim nächsten Öffnen", Shows("Sehr gut") && Shows("314") && Shows("88") && Shows("Stark")); Shot("53-netz-sehr-gut", tray);
-Tap("Zurück"); Right("Ergebnis auf der Kachel", Shows("Sehr gut, 314 Mbit/s")); Shot("54-kachel", tray); Tap("Netzwerktest"); Right("Ergebnis wird gezeigt statt neu gemessen", !net.IsRunning && Shows("Sehr gut"));
-foreach (var (wish, title, text) in new[] { ("gut", "Gut", "Kabel"), ("mittel", "Mittel", "Der Upload bremst"), ("schwach", "Schwach", "Näher am Router wird es besser"), ("mobil", "Gut", "Mobilfunk"), ("hotspot", "Datenvolumen sparen?", "Der Test braucht viel davon"), ("offline", "Keine Verbindung", "WLAN oder Kabel prüfen"), ("server", "Kein Internet", "Testserver antwortet nicht"), ("voll", "Testserver ausgelastet", "Versuch es später noch mal"), ("fehler", "Test fehlgeschlagen", "Versuch es noch mal") })
+net.Wish = ""; Tap(L("Network test", "Netzwerktest")); Right("Test läuft sofort", net.IsRunning && Shows(L("Testing…", "Test läuft …"))); Shot("51-netz-laeuft", tray);
+Tap(L("Cancel", "Abbrechen")); Right("Abbrechen", net.Now.Peek is NetworkState.Idle && Shows(L("Ready", "Bereit"))); Pump(200); Right("Abgebrochenes meldet sich nicht mehr", net.Now.Peek is NetworkState.Idle); Shot("52-netz-bereit", tray);
+Tap(L("Start test", "Testen")); tray.Toggle(default); Pump(5); Right("Läuft geschlossen weiter", !tray.IsVisible && net.IsRunning); Until(() => !net.IsRunning, "Test im Hintergrund"); Thread.Sleep(400);
+tray.Toggle(new(600, 700)); Pump(20); Right("Ergebnis beim nächsten Öffnen", Shows(L("Excellent", "Sehr gut")) && Shows("314") && Shows("88") && Shows(L("Strong", "Stark"))); Shot("53-netz-sehr-gut", tray);
+Tap(L("Back", "Zurück")); Right("Ergebnis auf der Kachel", Shows(L("Excellent, 314 Mbit/s", "Sehr gut, 314 Mbit/s"))); Shot("54-kachel", tray); Tap(L("Network test", "Netzwerktest")); Right("Ergebnis wird gezeigt statt neu gemessen", !net.IsRunning && Shows(L("Excellent", "Sehr gut")));
+foreach (var (wish, title, text) in new[] { ("gut", L("Good", "Gut"), L("Cable", "Kabel")), ("mittel", L("Fair", "Mittel"), L("Upload is holding you back", "Der Upload bremst")), ("schwach", L("Weak", "Schwach"), L("Move closer to your router", "Näher am Router wird es besser")), ("mobil", L("Good", "Gut"), L("Mobile", "Mobilfunk")), ("hotspot", L("On limited data?", "Datenvolumen sparen?"), L("This test uses a lot of it", "Der Test braucht viel davon")), ("offline", L("Not connected", "Keine Verbindung"), L("Check your Wi-Fi or cable", "WLAN oder Kabel prüfen")), ("server", L("No internet", "Kein Internet"), L("Test server isn’t responding", "Testserver antwortet nicht")), ("voll", L("Test server is busy", "Testserver ausgelastet"), L("Please try again later", "Versuch es später noch mal")), ("fehler", L("Test failed", "Test fehlgeschlagen"), L("Please try again", "Versuch es noch mal")) })
 {
-    net.Wish = wish; Tap("Neu testen"); Until(() => !net.IsRunning, wish); Pump(10); Right($"{wish}: {title}", Shows(title) && Shows(text)); Shot($"55-netz-{wish}", tray);
-    if (wish == "hotspot") { Tap("Trotzdem testen"); Right("Trotzdem testen", net.IsRunning); Until(() => !net.IsRunning, "Hotspot"); Pump(10); Right("Ergebnis im Hotspot", Shows("Sehr gut")); }
+    net.Wish = wish; Tap(L("Test again", "Neu testen")); Until(() => !net.IsRunning, wish); Pump(10); Right($"{wish}: {title}", Shows(title) && Shows(text)); Shot($"55-netz-{wish}", tray);
+    if (wish == "hotspot") { Tap(L("Test anyway", "Trotzdem testen")); Right("Trotzdem testen", net.IsRunning); Until(() => !net.IsRunning, "Hotspot"); Pump(10); Right("Ergebnis im Hotspot", Shows(L("Excellent", "Sehr gut"))); }
 }
-tray.Toggle(default); Pump(5); Thread.Sleep(400); tray.Toggle(new(600, 700)); Pump(20); Right("Nach dem Schließen frisch", net.Now.Peek is NetworkState.Idle && Shows("RAM bereinigen")); Tap("Apps beenden"); Right("Apps beenden geht weiter", Shows("Apps im RAM")); Tap("Zurück"); Right("Zurück geht weiter", Shows("Papierkorb"));
+tray.Toggle(default); Pump(5); Thread.Sleep(400); tray.Toggle(new(600, 700)); Pump(20); Right("Nach dem Schließen frisch", net.Now.Peek is NetworkState.Idle && Shows(L("Free up RAM", "RAM bereinigen"))); Tap(L("Quit apps", "Apps beenden")); Right("Apps beenden geht weiter", Shows(L("Apps in RAM", "Apps im RAM"))); Tap(L("Back", "Zurück")); Right("Zurück geht weiter", Shows(L("Recycle Bin", "Papierkorb")));
+}
+
+if (part == "sprache")
+{
+    // Liest jeden sichtbaren Text, jeden Hinweis und jeden vorgelesenen Namen, dann noch einmal nach dem Umschalten bei offener Ansicht.
+    var lines = new List<string>(); var spoken = model.Settings.Language;
+    void Read(string where, Window? of = null)
+    {
+        foreach (var control in (of ?? window).GetVisualDescendants().OfType<Control>().Where(one => one.IsEffectivelyVisible))
+            foreach (var text in new[] { (control as TextBlock)?.Text, (control as TextBox)?.PlaceholderText, AutomationProperties.GetName(control), AutomationProperties.GetHelpText(control), ToolTip.GetTip(control) as string ?? (ToolTip.GetTip(control) as TextBlock)?.Text })
+                if (!string.IsNullOrWhiteSpace(text)) lines.Add($"{spoken.Peek.Code()}\t{where}\t{text.ReplaceLineEndings(" ")}");
+    }
+    void Both(string where, Window? of = null)
+    {
+        Pump(4); Read(where, of); var before = lines.Count;
+        spoken.Value = Language.German; Pump(4); Read(where, of); spoken.Value = Language.English; Pump(4); Read(where + " zurück", of);
+        if (lines.Count == before) { Console.WriteLine($"LEER: {where}"); problems++; }
+        if (args.Contains("--zeiten")) Console.WriteLine($"{clock.Elapsed.TotalSeconds:0.0} {where}");
+    }
+    model.Settings.IntroDone.Value = false; for (var step = 0; step <= TourStop.Last; step++) { model.Settings.IntroStep.Value = step; Both($"Einführung {step}"); }
+    model.Settings.IntroDone.Value = true; Go(Page.Overview); Both("Übersicht leer");
+    foreach (var page in Enum.GetValues<Page>()) { Go(page); Both($"{page} leer"); }
+    model.Analyze(); Until(() => model.LastAnalysis.Peek is not null && !model.IsAnalyzing.Peek, "Untersuchung"); Go(Page.Overview); Both("Übersicht");
+    Measure(); foreach (var tab in Enum.GetValues<StorageTab>()) { model.StorageTab.Value = tab; Both($"Speicher {tab}"); }
+    var files = model.Storage.Value.Peek!.LargeFiles.Take(3).ToList();
+    Go(Page.Duplicates); model.DuplicateMinimum.Value = 100 << 10; model.ScanDuplicates(); Until(() => model.Duplicates.State.Peek == ScanState.Done, "Doppeltes"); Both("Doppeltes"); Photos(); Both("Fotos");
+    Go(Page.Cleanup); Until(() => model.Cleanup.State.Peek == ScanState.Done, "Einzelsuche"); Both("Einzeln");
+    Go(Page.Apps); model.AppsTab.Value = AppsTab.Installed; Until(() => model.Apps.Peek.Count > 0 && !model.IsLoadingApps.Peek, "Programme"); model.Select(model.Apps.Peek.First(app => app.Name == "Doodle Desk")); Until(() => model.Leftovers.State.Peek == ScanState.Done, "Reste"); Both("Programm");
+    model.AppsTab.Value = AppsTab.Startup; Until(() => model.Startup.Peek is not null, "Autostart"); Both("Autostart"); Go(Page.Care); Both("Wartung");
+    model.ShowsSettings.Value = true; Both("Einstellungen"); model.ShowsSettings.Value = false; model.Inspect([model.Places.Downloads]); Both("Ordner angesehen"); model.Inspect([Path.Combine(model.Places.Downloads, "DoodleDesk-Setup.exe")]); Both("Datei angesehen"); model.Inspected.Value = [];
+    model.Review(new(L("Remove these files?", "Diese Dateien entfernen?"), files.Select(file => Files.Removal(file)).ToList(), Files.CloudHint(files))); Both("Rückfrage"); model.CloseFlow();
+    model.ReviewTrash(); Until(() => model.Flow.Peek is Flow.Trash, "Papierkorb"); Both("Papierkorb"); model.CloseFlow(); model.Preview.Value = files[0].Path; Both("Vorschau"); model.Preview.Value = null;
+    // Alles darf wechseln, während es offen ist, auch jede Erklärung
+    Go(Page.Guide); foreach (var mode in Enum.GetValues<CleanMode>()) { model.Guide.Start(mode); Until(() => model.Guide.Scan.State.Peek == ScanState.Done, "Suche"); Both($"Ansehen {mode}"); }
+    foreach (var button in Enumerable.Range(0, 200)) { if (window.GetVisualDescendants().OfType<Button>().Where(one => one.IsEffectivelyVisible && (AutomationProperties.GetName(one) ?? "").StartsWith("About", StringComparison.Ordinal)).ElementAtOrDefault(button) is not { } about) break; about.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump(2); }
+    Both("Erklärungen");
+    model.Guide.Confirm(); Until(() => model.Guide.Now.Peek == GuidedRun.Step.Done, "Aufräumen"); Both("Ergebnis"); foreach (var tab in Enum.GetValues<HistoryTab>()) { model.HistoryTab.Value = tab; Go(Page.History); Both($"Verlauf {tab}"); }
+    model.Settings.SimpleMode.Value = true; Go(Page.Guide); Both("Einfacher Modus"); model.Settings.SimpleMode.Value = false;
+    var panel = new TrayPanel((_, _) => { }, () => { }); panel.Toggle(new(600, 700)); Both("Infobereich", panel); model.Network.Rehearsal = TimeSpan.FromSeconds(.3);
+    foreach (var wish in new[] { "", "mittel", "schwach", "mobil", "hotspot", "offline", "server", "voll", "fehler" })
+    {
+        model.Network.Wish = wish; model.Network.Start(); if (wish == "") { var open = panel.GetVisualDescendants().OfType<Button>().First(one => (AutomationProperties.GetName(one) ?? "").StartsWith("Network", StringComparison.Ordinal)); open.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Read("Netz läuft", panel); }
+        Until(() => !model.Network.IsRunning, wish); Both($"Netz {wish}", panel);
+    }
+    File.WriteAllLines(Path.Combine(target, "texte.txt"), lines); Console.WriteLine($"{lines.Count} Texte gelesen");
 }
 
 Console.WriteLine($"{part}: {(problems == 0 ? "alles in Ordnung" : $"{problems} Probleme")}, {clock.Elapsed.TotalSeconds:0} s");

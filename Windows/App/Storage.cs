@@ -30,26 +30,26 @@ public static class Files
 
     /// <summary>Ordnerwahl für alle Suchen.</summary>
     public static Control FolderMenu(string folder, Action<string> choose) =>
-        MenuButton(Model.Places.Name(folder), "folder", "Ordner", Item("Ganzer Benutzerordner", () => choose(Model.Places.Home)), Item("Ordner wählen …", () => Model.ChooseFolder(choose))).Tip(folder);
+        MenuButton(Model.Places.Name(folder), "folder", L("Folder", "Ordner"), Item(L("Entire home folder", "Ganzer Benutzerordner"), () => choose(Model.Places.Home)), Item(L("Choose folder…", "Ordner wählen …"), () => Model.ChooseFolder(choose))).Tip(folder);
     public static Control ChoiceMenu<T>(string title, State<T> state, Action? changed, params (T Value, string Name)[] choices) =>
         MenuButton(choices.First(choice => Equals(choice.Value, state.Value)).Name, null, title, choices.Select(choice => Item(choice.Name, () => { if (Equals(state.Peek, choice.Value)) return; state.Value = choice.Value; changed?.Invoke(); }, Equals(choice.Value, state.Value))).ToArray()).Tip(title);
 
     public static RemovalItem Removal(FoundFile file, Risk? risk = null, string? twin = null, string? companion = null) => new()
     {
         Path = file.Path, Title = file.Name, Bytes = file.Bytes, Scope = RemovalScope.PersonalFile, Stamp = file.Stamp, Twin = twin, Companion = companion, Risk = file.IsInCloud ? Risk.High : risk ?? RiskText.OfFile(file.Path),
-        Note = file.IsInCloud ? "OneDrive: verschwindet auf allen Geräten." : null,
+        Note = file.IsInCloud ? L("OneDrive: disappears from all your devices.", "OneDrive: verschwindet auf allen Geräten.") : null,
         About = Explanation.File(Model.Places, file.Path, file.IsInCloud, twin is null ? null : Fs.NameOf(twin), companion is null ? null : Fs.NameOf(companion)),
     };
-    public static string? CloudHint(IEnumerable<FoundFile> files) => files.Any(file => file.IsInCloud) ? "Dateien in OneDrive verschwinden auf allen deinen Geräten." : null;
+    public static string? CloudHint(IEnumerable<FoundFile> files) => files.Any(file => file.IsInCloud) ? L("Files in OneDrive disappear from all your devices.", "Dateien in OneDrive verschwinden auf allen deinen Geräten.") : null;
     public static Control? CloudTag(FoundFile file) => file.IsInCloud ? Ui.Tag("OneDrive") : null;
-    public static Control? Unreadable(int count) => count > 0 ? Parts.Notice($"{count.ToString("N0", Format.German)} nicht lesbar", "lock", Tone.Caution) : null;
+    public static Control? Unreadable(int count) => count > 0 ? Parts.Notice(L($"{count.ToString("N0", Culture)} couldn’t be read", $"{count.ToString("N0", Culture)} nicht lesbar"), "lock", Tone.Caution) : null;
 
     public static Control Row(FoundFile file) => new SelectRow(Model.FileSelection, file.Path, file.Name, file.Bytes, $"{Model.Places.Short(Path.GetDirectoryName(file.Path)!)} · {file.Modified.Day()}", about: () => Explanation.File(Model.Places, file.Path, file.IsInCloud), tags: CloudTag(file));
 
     public static Control Bar(StorageMap map) => new Live(() =>
     {
         var chosen = Model.FileSelection.All; var selected = map.LargeFiles.Concat(map.Kinds.SelectMany(kind => kind.Largest)).Where(file => chosen.Contains(file.Path)).DistinctBy(file => file.Path, Fs.PathComparer).ToList();
-        return Parts.ActionBar(selected.Count, selected.Sum(file => file.Bytes), () => Model.Review(new("Diese Dateien entfernen?", selected.Select(file => Removal(file)).ToList(), CloudHint(selected))));
+        return Parts.ActionBar(selected.Count, selected.Sum(file => file.Bytes), () => Model.Review(new(L("Remove these files?", "Diese Dateien entfernen?"), selected.Select(file => Removal(file)).ToList(), CloudHint(selected))));
     });
 }
 
@@ -62,17 +62,17 @@ public static class StorageScreen
     {
         var oldest = new State<bool>(false);
         return Ui.V(0,
-            new Live(() => Parts.Header("Speicher", "Was wie viel Platz braucht", Model.Storage.State.Value != ScanState.Done ? [] : [Files.FolderMenu(Model.StorageRoot, Model.ScanStorage), Buttons.Side("Neu messen", Again)])),
-            Parts.Results(Model.Storage, "Ordner messen", Again, () => Parts.Message("Wo steckt der Platz?", actions: [Files.FolderMenu(Model.StorageRoot, Model.ScanStorage), Buttons.Main("Messen", Again)]), map => Ui.V(0,
-                Parts.SubBar(new TabPicker<StorageTab>(Model.StorageTab, (StorageTab.Folders, "Ordner"), (StorageTab.Kinds, "Dateitypen"), (StorageTab.Large, "Große Dateien")),
-                    new Live(() => Model.StorageTab.Value != StorageTab.Large || map.LargeFiles.Count == 0 ? null : Ui.H(14, Ui.Soft($"{map.LargeFiles.Count.Counted("Datei", "Dateien")} · {map.LargeFiles.Sum(file => file.Bytes).Size()}", 13),
-                        Files.ChoiceMenu("Reihenfolge", oldest, null, (false, "Größte zuerst"), (true, "Älteste zuerst"))))),
+            new Live(() => Parts.Header(L("Storage", "Speicher"), L("What takes up how much space", "Was wie viel Platz braucht"), Model.Storage.State.Value != ScanState.Done ? [] : [Files.FolderMenu(Model.StorageRoot, Model.ScanStorage), Buttons.Side(L("Measure again", "Neu messen"), Again)])),
+            Parts.Results(Model.Storage, L("Measuring folders", "Ordner messen"), Again, () => Parts.Message(L("Where’s all the space?", "Wo steckt der Platz?"), actions: [Files.FolderMenu(Model.StorageRoot, Model.ScanStorage), Buttons.Main(L("Measure", "Messen"), Again)]), map => Ui.V(0,
+                Parts.SubBar(new TabPicker<StorageTab>(Model.StorageTab, (StorageTab.Folders, L("Folders", "Ordner")), (StorageTab.Kinds, L("File types", "Dateitypen")), (StorageTab.Large, L("Large files", "Große Dateien"))),
+                    new Live(() => Model.StorageTab.Value != StorageTab.Large || map.LargeFiles.Count == 0 ? null : Ui.H(14, Ui.Soft($"{map.LargeFiles.Count.Counted(L("file", "Datei"), L("files", "Dateien"))} · {map.LargeFiles.Sum(file => file.Bytes).Size()}", 13),
+                        Files.ChoiceMenu(L("Sort by", "Reihenfolge"), oldest, null, (false, L("Largest first", "Größte zuerst")), (true, L("Oldest first", "Älteste zuerst")))))),
                 new Live(() => Model.StorageTab.Value switch { StorageTab.Folders => new FolderView(map), StorageTab.Kinds => Kinds(map), _ => Large(map, oldest.Value) }, () => Model.StorageTab.Value, new(0, 14)).Fill())).Fill());
     }
 
     private static Control Large(StorageMap map, bool oldestFirst)
     {
-        if (map.LargeFiles.Count == 0) return Parts.Message($"Nichts ab {StorageMapper.LargeLimit.Size()}", mood: Mood.Content);
+        if (map.LargeFiles.Count == 0) return Parts.Message(L($"Nothing of {StorageMapper.LargeLimit.Size()} or more", $"Nichts ab {StorageMapper.LargeLimit.Size()}"), mood: Mood.Content);
         var files = oldestFirst ? map.LargeFiles.OrderBy(file => file.Modified).ToList() : map.LargeFiles;
         return Ui.V(0, Ui.Scroll(Ui.Card(Ui.Rows(files, Files.Row)).Pad(32, 0, 32, 24)).Fill(), Files.Bar(map));
     }
@@ -81,7 +81,7 @@ public static class StorageScreen
     private static Control Kinds(StorageMap map)
     {
         var kinds = map.Kinds.Where(usage => usage.Bytes > 0).OrderByDescending(usage => usage.Bytes).ToList(); var total = Math.Max(1, kinds.Sum(usage => usage.Bytes));
-        if (kinds.Count == 0) return Parts.Message("Keine Dateien");
+        if (kinds.Count == 0) return Parts.Message(L("No files", "Keine Dateien"));
         var highlighted = new State<string?>(null); var isOpen = kinds.ToDictionary(usage => usage.Kind, _ => new State<bool>(false));
         void Toggle(FileKind kind) { foreach (var (other, state) in isOpen) state.Value = other == kind && !state.Peek; }
         return Ui.V(0,
@@ -89,12 +89,12 @@ public static class StorageScreen
                 new Live(() =>
                 {
                     var shown = kinds.FirstOrDefault(usage => usage.Kind.ToString() == highlighted.Value);
-                    return Ui.V(3, Ui.Display((shown?.Bytes ?? kinds.Sum(usage => usage.Bytes)).Size(), 36), Ui.Soft(shown?.Kind.Title() ?? $"in {kinds.Sum(usage => usage.Files).Counted("Datei", "Dateien")}", 13));
+                    return Ui.V(3, Ui.Display((shown?.Bytes ?? kinds.Sum(usage => usage.Bytes)).Size(), 36), Ui.Soft(shown?.Kind.Title() ?? $"in {kinds.Sum(usage => usage.Files).Counted(L("file", "Datei"), L("files", "Dateien"))}", 13));
                 }).Middle().Fill()).Pad(16)).Pad(32, 0, 32, 16),
             Ui.Scroll(Ui.Card(Ui.Rows(kinds, usage => Ui.V(0,
-                new Tap(new LegendRow(highlighted, usage.Kind.ToString(), Ui.H(12, Ui.Swatch(Tone.Kind(usage.Kind)), Ui.Medium(usage.Kind.Title()), Ui.Soft(usage.Files.Counted("Datei", "Dateien")), Ui.Spacer(), Ui.Soft((usage.Bytes / (double)total).Share()), Ui.Bold(usage.Bytes.Size()).Size(88).AlignEnd(),
+                new Tap(new LegendRow(highlighted, usage.Kind.ToString(), Ui.H(12, Ui.Swatch(Tone.Kind(usage.Kind)), Ui.Medium(usage.Kind.Title()), Ui.Soft(usage.Files.Counted(L("file", "Datei"), L("files", "Dateien"))), Ui.Spacer(), Ui.Soft((usage.Bytes / (double)total).Share()), Ui.Bold(usage.Bytes.Size()).Size(88).AlignEnd(),
                     new OpenArrow(isOpen[usage.Kind])).Pad(8), radius: 0), () => Toggle(usage.Kind), false).Says($"{usage.Kind.Title()}, {usage.Bytes.Size()}"),
-                new Live(() => !isOpen[usage.Kind].Value ? null : new Border { Child = usage.Largest.Count == 0 ? Ui.Soft("Nur kleine Dateien oder Mediatheken").Pad(14) : Ui.Rows(usage.Largest, Files.Row) }.Tint(Border.BackgroundProperty, Tone.At(Tone.Canvas, .6)), () => isOpen[usage.Kind].Value, new(0, -6))))).Pad(32, 0, 32, 24)).Fill(),
+                new Live(() => !isOpen[usage.Kind].Value ? null : new Border { Child = usage.Largest.Count == 0 ? Ui.Soft(L("Only small files or media libraries", "Nur kleine Dateien oder Mediatheken")).Pad(14) : Ui.Rows(usage.Largest, Files.Row) }.Tint(Border.BackgroundProperty, Tone.At(Tone.Canvas, .6)), () => isOpen[usage.Kind].Value, new(0, -6))))).Pad(32, 0, 32, 24)).Fill(),
             Files.Bar(map));
     }
 }
@@ -127,7 +127,7 @@ internal sealed class MapLevel
         Rest = Math.Max(0, folder.Bytes - Entries.Sum(entry => entry.Bytes));
         // Was nur ein Strich wäre, wird eine gemeinsame Schicht. In der Liste steht trotzdem alles.
         var shown = Entries.Take(9).TakeWhile(entry => entry.Bytes >= folder.Bytes * .012).ToList(); var small = Entries.Skip(shown.Count).ToList(); var others = Rest + small.Sum(entry => entry.Bytes);
-        Strata = [.. shown.Select(entry => new Stratum(entry.Path, entry.Title, entry.Bytes, entry.Color)), .. others > 0 ? [new Stratum(RestId, small.Count == 0 ? "Kleine Dateien" : "Alles Kleinere", others, Tone.Hex(0x474D80))] : Array.Empty<Stratum>()];
+        Strata = [.. shown.Select(entry => new Stratum(entry.Path, entry.Title, entry.Bytes, entry.Color)), .. others > 0 ? [new Stratum(RestId, small.Count == 0 ? L("Small files", "Kleine Dateien") : L("Everything smaller", "Alles Kleinere"), others, Tone.Hex(0x474D80))] : Array.Empty<Stratum>()];
     }
 }
 
@@ -199,7 +199,7 @@ public sealed class FolderView : Decorator
     {
         var trail = Trail(); var folder = trail[^1]; var isInside = Fs.Same(folder.Path, Model.Places.AppData) || Fs.Relative(folder.Path, Model.Places.AppData) is not null;
         Load(folder);
-        return Ui.V(14, Ui.H(16, new Live(() => Stage(trail)).Fill(), new Live(List, () => level.Value?.Path, new(0, 10)).Size(312)).Stretch().Fill(), isInside ? Parts.Notice("Hier liegen App-Daten. Bitte nichts von Hand löschen.") : null).Pad(32, 0, 32, 28);
+        return Ui.V(14, Ui.H(16, new Live(() => Stage(trail)).Fill(), new Live(List, () => level.Value?.Path, new(0, 10)).Size(312)).Stretch().Fill(), isInside ? Parts.Notice(L("Apps keep their data here. Please don’t delete anything by hand.", "Hier liegen App-Daten. Bitte nichts von Hand löschen.")) : null).Pad(32, 0, 32, 28);
     }
 
     /// <summary>Links der ganze Speicher mit Pegel, rechts der offene Ordner in Schichten. Dazwischen zeigt ein Lichtkegel, welcher Ausschnitt gerade offen ist.</summary>
@@ -208,10 +208,10 @@ public sealed class FolderView : Decorator
         static Control Figure(long bytes, string title) => Ui.V(0, Ui.Bold(bytes.Size()), Ui.Soft(title, 11)).Size(Column + 24).Pad(0, 0, -24, 0);
         var space = volume.Value;
         return new NightStage(Ui.V(10,
-            Ui.H(Gap, space is null ? null : Figure(space.Available, "frei"), Path(trail).Fill()),
-            Ui.H(Gap, space is null ? null : new VesselView("ganz", Whole(trail, space), new State<string?>(null), space.Total, key: "ganz").Size(Column).Tip($"{space.Used.Size()} von {space.Total.Size()} belegt"),
+            Ui.H(Gap, space is null ? null : Figure(space.Available, L("free", "frei")), Path(trail).Fill()),
+            Ui.H(Gap, space is null ? null : new VesselView("ganz", Whole(trail, space), new State<string?>(null), space.Total, key: "ganz").Size(Column).Tip(L($"{space.Used.Size()} of {space.Total.Size()} used", $"{space.Used.Size()} von {space.Total.Size()} belegt")),
                 new Live(() => level.Value is { } now ? new VesselView("ordner", now.Strata, lit, showsNames: true, key: now.Path, origin: origin, select: Open) : null, () => level.Value?.Path).Fill()).Stretch().Fill(),
-            Ui.H(Gap, space is null ? null : Figure(space.Used, "belegt"), new Live(() => level.Value is { } now ? Reading(now) : null).Fill()).Size(height: 50)).Pad(20, 14, 20, 16));
+            Ui.H(Gap, space is null ? null : Figure(space.Used, L("used", "belegt")), new Live(() => level.Value is { } now ? Reading(now) : null).Fill()).Size(height: 50)).Pad(20, 14, 20, 16));
     }
 
     /// <summary>Alles Belegte, darin hell der offene Ordner. Er liegt so tief wie im Ordner darüber.</summary>
@@ -220,7 +220,7 @@ public sealed class FolderView : Decorator
         var above = trail.Zip(trail.Skip(1)).Sum(step => step.First.Children.Where(child => child.Bytes > step.Second.Bytes).Sum(child => child.Bytes));
         // Mehrfach Verknüpftes zählt beim Messen mehrfach, der Ausschnitt darf nicht über das Belegte hinausragen.
         var open = Math.Min(volume.Used, trail[^1].Bytes); var before = Math.Min(above, volume.Used - open); var bar = Tone.Hex(0x6B78EE);
-        return [new("darüber", "", before, bar, LayerStyle.Sea), new("offen", Model.Places.Name(trail[^1].Path), open, Tone.Hex(0xFFC98A), LayerStyle.Beam), new("darunter", "Übriges", volume.Used - open - before, bar, LayerStyle.Sea)];
+        return [new(L("above", "darüber"), "", before, bar, LayerStyle.Sea), new("offen", Model.Places.Name(trail[^1].Path), open, Tone.Hex(0xFFC98A), LayerStyle.Beam), new("darunter", L("Other", "Übriges"), volume.Used - open - before, bar, LayerStyle.Sea)];
     }
 
     /// <summary>Der ganze Ordner oder das, worauf der Zeiger steht.</summary>
@@ -228,7 +228,7 @@ public sealed class FolderView : Decorator
     {
         (long, string) Named(string title, long bytes) => (bytes, $"{title} · {(bytes / (double)Math.Max(1, now.Bytes)).Share()}");
         var (bytes, text) = now.Entries.FirstOrDefault(entry => entry.Path == hovered.Value) is { } entry ? Named(entry.Title, entry.Bytes) : now.Strata.FirstOrDefault(stratum => stratum.Id == hovered.Value) is { } rest ? Named(rest.Title, rest.Bytes)
-            : (now.Bytes, now.Bytes == 0 ? "Dieser Ordner ist leer" : $"in {now.Files.Counted("Datei", "Dateien")}");
+            : (now.Bytes, now.Bytes == 0 ? L("This folder is empty", "Dieser Ordner ist leer") : $"in {now.Files.Counted(L("file", "Datei"), L("files", "Dateien"))}");
         return Ui.V(1, Ui.Display(bytes.Size(), 26), Ui.Soft(text, 13));
     }
 
@@ -238,7 +238,7 @@ public sealed class FolderView : Decorator
     private static Control Crumbs(List<FolderNode> trail, int start)
     {
         var parts = new List<Control>();
-        if (trail.Count > 1) parts.Add(new Tap(new Border { Width = 28, Height = 28, CornerRadius = new(14), Child = new Icon("left", 13, Tone.Ink, 2.4).Center() }.Tint(Border.BackgroundProperty, Tone.Glass), () => Up(trail.Count - 2)).Tip("Eine Ebene zurück").Says("Eine Ebene zurück").Pad(0, 0, 4, 0));
+        if (trail.Count > 1) parts.Add(new Tap(new Border { Width = 28, Height = 28, CornerRadius = new(14), Child = new Icon("left", 13, Tone.Ink, 2.4).Center() }.Tint(Border.BackgroundProperty, Tone.Glass), () => Up(trail.Count - 2)).Tip(L("Up one level", "Eine Ebene zurück")).Says(L("Up one level", "Eine Ebene zurück")).Pad(0, 0, 4, 0));
         if (start > 0)
         {
             var name = Model.Places.Name(trail[0].Path);
@@ -261,7 +261,7 @@ public sealed class FolderView : Decorator
         if (now.Rest >= 1000)
         {
             if (now.Entries.Count > 0) rows.Children.Add(Ui.Divider());
-            rows.Children.Add(Ui.H(8, Ui.Soft(now.Entries.Count == 0 ? "Nur kleine Dateien" : "Kleine Dateien").Fill(), Ui.Soft(now.Rest.Size())).Pad(16, 11));
+            rows.Children.Add(Ui.H(8, Ui.Soft(now.Entries.Count == 0 ? L("Only small files", "Nur kleine Dateien") : L("Small files", "Kleine Dateien")).Fill(), Ui.Soft(now.Rest.Size())).Pad(16, 11));
         }
         return Ui.Card(Ui.Scroll(rows)).Top();
     }

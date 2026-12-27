@@ -84,8 +84,8 @@ struct VesselView: View {
         .onChange(of: content) { _, new in if new.frame.width > 1 { light?.vessel(id, new, in: place) } }
         .onDisappear { light?.vessel(id, nil) }
         .accessibilityElement()
-        .accessibilityLabel("Speicherverteilung")
-        .accessibilityValue(((capacity.map { [("Frei", max(0, $0 - strata.reduce(0) { $0 + $1.bytes }))] } ?? []) + strata.filter { !$0.title.isEmpty }.map { ($0.title, $0.bytes) }).map { "\($0.0) \($0.1.asSize)" }.joined(separator: ", "))
+        .accessibilityLabel(L("Storage breakdown", "Speicherverteilung"))
+        .accessibilityValue(((capacity.map { [(L("Free", "Frei"), max(0, $0 - strata.reduce(0) { $0 + $1.bytes }))] } ?? []) + strata.filter { !$0.title.isEmpty }.map { ($0.title, $0.bytes) }).map { "\($0.0) \($0.1.asSize)" }.joined(separator: ", "))
     }
 
     /// Jede Schicht ist ein echter Knopf: So zählt schon der erste Klick, auch wenn das Fenster gerade hinten lag.
@@ -126,8 +126,8 @@ struct TideMarks: View {
         GeometryReader { area in
             let height = area.size.height
             ZStack(alignment: .topLeading) {
-                mark(free, "frei", from: 0, to: free * height, in: height)
-                mark(1 - free, "belegt", from: free * height, to: height, in: height)
+                mark(free, L("free", "frei"), from: 0, to: free * height, in: height)
+                mark(1 - free, L("used", "belegt"), from: free * height, to: height, in: height)
             }
         }
         .animation(Motion.slow, value: free)

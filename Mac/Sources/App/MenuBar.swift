@@ -56,11 +56,11 @@ struct MenuPanel: View {
     private var networkDetail: String? {
         switch model.network.state {
         case .idle, .asking: nil
-        case .running: "Läuft …"
+        case .running: L("Running…", "Läuft …")
         case .done(let report): "\(report.grade.title), \(report.down.asMegabits) Mbit/s"
-        case .failed(.offline): "Keine Verbindung"
-        case .failed(.unreachable): "Kein Internet"
-        case .failed(.failed): "Fehlgeschlagen"
+        case .failed(.offline): L("Not connected", "Keine Verbindung")
+        case .failed(.unreachable): L("No internet", "Kein Internet")
+        case .failed(.failed): L("Failed", "Fehlgeschlagen")
         }
     }
 
@@ -70,25 +70,25 @@ struct MenuPanel: View {
             readings.arrives(1)
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
-                    PanelTile(symbol: "bubbles.and.sparkles", title: "Bereinigen") { show(.guide) { model.guide.start(.quick) } }.arrives(2)
-                    PanelTile(symbol: "trash", title: "Papierkorb", detail: trashSize) { show(.care) { model.reviewTrash() } }.arrives(3)
+                    PanelTile(symbol: "bubbles.and.sparkles", title: L("Clean Up", "Bereinigen")) { show(.guide) { model.guide.start(.quick) } }.arrives(2)
+                    PanelTile(symbol: "trash", title: L("Trash", "Papierkorb"), detail: trashSize) { show(.care) { model.reviewTrash() } }.arrives(3)
                 }
                 GridRow {
-                    PanelTile(symbol: "doc.badge.clock", title: "Große Dateien") {
+                    PanelTile(symbol: "doc.badge.clock", title: L("Large files", "Große Dateien")) {
                         show(.storage) { model.storageTab = .large; if model.storage.state == .idle { model.scanStorage(model.places.home) } }
                     }.arrives(4)
-                    PanelTile(symbol: "xmark.app", title: "Apps beenden") { go(.apps) }.arrives(5)
+                    PanelTile(symbol: "xmark.app", title: L("Quit apps", "Apps beenden")) { go(.apps) }.arrives(5)
                 }
                 GridRow {
-                    PanelTile(symbol: "gauge.with.dots.needle.67percent", title: "Netzwerktest", detail: networkDetail, action: openNetwork).gridCellColumns(2).arrives(6)
+                    PanelTile(symbol: "gauge.with.dots.needle.67percent", title: L("Network test", "Netzwerktest"), detail: networkDetail, action: openNetwork).gridCellColumns(2).arrives(6)
                 }
             }
             HStack(spacing: 2) {
-                Button { show(model.screen) {} } label: { Label("Öffnen", systemImage: "macwindow") }
+                Button { show(model.screen) {} } label: { Label(L("Open", "Öffnen"), systemImage: "macwindow") }
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.accent)
                 Spacer()
-                tool("gearshape", "Einstellungen") { show(model.screen) { model.showsSettings = true } }
-                tool("power", "Abu Cleaner beenden") { NSApp.terminate(nil) }
+                tool("gearshape", L("Settings", "Einstellungen")) { show(model.screen) { model.showsSettings = true } }
+                tool("power", L("Quit Abu Cleaner", "Abu Cleaner beenden")) { NSApp.terminate(nil) }
             }
             .buttonStyle(.plain).arrives(7)
         }
@@ -104,14 +104,14 @@ struct MenuPanel: View {
         let monitor = model.monitor
         return HStack(alignment: .top, spacing: 0) {
             Reading(symbol: Metric.cpu.symbol, title: "CPU", value: monitor.cpu?.asPercent)
-            Reading(symbol: Metric.storage.symbol, title: "Frei", value: (monitor.volume ?? model.volume)?.available.asShortSize)
-            Reading(symbol: Metric.network.symbol, title: "Netz", value: monitor.network?.down.asRate)
-                .help(monitor.network.map { "↓ \($0.down.asRate)   ↑ \($0.up.asRate)" } ?? "Netzwerk")
+            Reading(symbol: Metric.storage.symbol, title: L("Free", "Frei"), value: (monitor.volume ?? model.volume)?.available.asShortSize)
+            Reading(symbol: Metric.network.symbol, title: L("Network", "Netz"), value: monitor.network?.down.asRate)
+                .help(monitor.network.map { "↓ \($0.down.asRate)   ↑ \($0.up.asRate)" } ?? L("Network", "Netzwerk"))
             if let battery = monitor.battery {
-                Reading(symbol: batterySymbol(battery), title: "Akku", value: "\(battery.percent) %").help(batteryText(battery))
+                Reading(symbol: batterySymbol(battery), title: L("Battery", "Akku"), value: L("\(battery.percent)%", "\(battery.percent) %")).help(batteryText(battery))
             }
             if monitor.heat == .serious || monitor.heat == .critical {
-                Reading(symbol: "thermometer.high", title: "Wärme", value: "Hoch").help("macOS drosselt gerade")
+                Reading(symbol: "thermometer.high", title: L("Heat", "Wärme"), value: L("High", "Hoch")).help(L("macOS is slowing things down", "macOS drosselt gerade"))
             }
         }
         .padding(.vertical, 10).background(.white.opacity(0.06), in: .rect(cornerRadius: 14))
@@ -124,7 +124,7 @@ struct MenuPanel: View {
 
     private func batteryText(_ battery: BatteryReading) -> String {
         let time = battery.minutesLeft.map { $0 >= 60 ? "\($0 / 60) h \($0 % 60) min" : "\($0) min" }
-        return battery.isCharging ? time.map { "Voll in \($0)" } ?? "Lädt" : battery.isPluggedIn ? "Am Netz" : time.map { "Noch \($0)" } ?? "Akku"
+        return battery.isCharging ? time.map { L("Full in \($0)", "Voll in \($0)") } ?? L("Charging", "Lädt") : battery.isPluggedIn ? L("Plugged in", "Am Netz") : time.map { L("\($0) left", "Noch \($0)") } ?? L("Battery", "Akku")
     }
 
     private func tool(_ symbol: String, _ title: String, _ action: @escaping () -> Void) -> some View {
@@ -184,10 +184,10 @@ private struct MemoryHero: View {
             VStack(alignment: .leading, spacing: 10) {
                 outcome(memory.state, reading).id("\(memory.state)").transition(Motion.arrive)
                 if case .done(let report) = memory.state, report.wasUnderPressure || !report.isNoticeable {
-                    Button("Apps beenden", action: showApps).buttonStyle(MainButtonStyle())
+                    Button(L("Quit apps", "Apps beenden"), action: showApps).buttonStyle(MainButtonStyle())
                 } else {
-                    Button("RAM bereinigen") { memory.clean() }.buttonStyle(MainButtonStyle()).disabled(isRunning)
-                        .help("Räumt ungenutzten Speicher zusammen. Beendet keine Apps.")
+                    Button(L("Free up RAM", "RAM bereinigen")) { memory.clean() }.buttonStyle(MainButtonStyle()).disabled(isRunning)
+                        .help(L("Tidies up unused memory. Doesn’t quit any apps.", "Räumt ungenutzten Speicher zusammen. Beendet keine Apps."))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,19 +197,19 @@ private struct MemoryHero: View {
 
     @ViewBuilder private func outcome(_ state: MemoryModel.State, _ reading: MemoryReading?) -> some View {
         switch state {
-        case .running: line("Läuft …", "Apps bleiben offen")
-        case .done(let report) where report.wasUnderPressure: line("RAM ist knapp", "Hier hilft nur Beenden")
+        case .running: line(L("Running…", "Läuft …"), L("Your apps stay open", "Apps bleiben offen"))
+        case .done(let report) where report.wasUnderPressure: line(L("RAM is running low", "RAM ist knapp"), L("Only quitting apps helps now", "Hier hilft nur Beenden"))
         case .done(let report) where report.isNoticeable:
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Tone.good)
                     CountUp(value: report.freed, format: { $0.asMemory }).font(.display(17)).foregroundStyle(Tone.ink)
                 }
-                Text("weniger belegt").font(.system(size: 12)).foregroundStyle(Tone.inkSoft)
+                Text(L("less in use", "weniger belegt")).font(.system(size: 12)).foregroundStyle(Tone.inkSoft)
             }
-        case .done: line("Schon aufgeräumt", "Mehr geht nur mit Beenden")
-        case .failed: line("Nicht messbar", "Versuch es noch mal")
-        case .idle: line(reading.map { "\($0.used.asMemory) belegt" } ?? "Wird gemessen", reading.map { "von \($0.total.asMemory)" } ?? " ")
+        case .done: line(L("Already tidy", "Schon aufgeräumt"), L("Quit apps to free up more", "Mehr geht nur mit Beenden"))
+        case .failed: line(L("Can’t be measured", "Nicht messbar"), L("Please try again", "Versuch es noch mal"))
+        case .idle: line(reading.map { L("\($0.used.asMemory) used", "\($0.used.asMemory) belegt") } ?? L("Measuring", "Wird gemessen"), reading.map { L("of \($0.total.asMemory)", "von \($0.total.asMemory)") } ?? " ")
         }
     }
 
@@ -289,7 +289,7 @@ struct PanelHeader<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 8) {
             Button(action: back) { Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 28, height: 28).background(.white.opacity(0.08), in: .circle).contentShape(.circle) }
-                .buttonStyle(PressStyle()).foregroundStyle(Tone.ink).accessibilityLabel("Zurück")
+                .buttonStyle(PressStyle()).foregroundStyle(Tone.ink).accessibilityLabel(L("Back", "Zurück"))
             Text(title).font(.display(14)).foregroundStyle(Tone.ink)
             Spacer()
             trailing
@@ -308,16 +308,16 @@ struct AppMemoryList: View {
     var body: some View {
         let memory = model.memory, most = max(1, memory.apps.first?.bytes ?? 1)
         VStack(alignment: .leading, spacing: 10) {
-            PanelHeader(title: "Apps im RAM", back: back) {
+            PanelHeader(title: L("Apps in RAM", "Apps im RAM"), back: back) {
                 if let freed = memory.freedByQuitting {
-                    Text(freed >= 50_000_000 ? "\(freed.asMemory) frei" : "Kaum Unterschied").font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.good).transition(Motion.arrive)
+                    Text(freed >= 50_000_000 ? L("\(freed.asMemory) free", "\(freed.asMemory) frei") : L("Hardly any difference", "Kaum Unterschied")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.good).transition(Motion.arrive)
                 }
             }
             if memory.apps.isEmpty { ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 120) }
             ForEach(Array(memory.apps.enumerated()), id: \.element.id) { index, app in
                 row(app, share: Double(app.bytes) / Double(most)).arrives(index).transition(.asymmetric(insertion: .opacity, removal: .move(edge: .trailing).combined(with: .opacity)))
             }
-            Text("Ungesichertes? Die App fragt vorher nach.").font(.system(size: 11)).foregroundStyle(Tone.inkSoft)
+            Text(L("Unsaved work? The app will ask first.", "Ungesichertes? Die App fragt vorher nach.")).font(.system(size: 11)).foregroundStyle(Tone.inkSoft)
         }
         .animation(Motion.quick, value: memory.quitting).animation(Motion.quick, value: memory.freedByQuitting)
         .task { while !Task.isCancelled { await memory.loadApps(); try? await Task.sleep(for: .seconds(4)) } }
@@ -329,7 +329,7 @@ struct AppMemoryList: View {
             Image(nsImage: FileIcon.of(app.path)).resizable().frame(width: 28, height: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(state == .stillOpen ? "\(app.name) wartet auf dich" : app.name).lineLimit(1).truncationMode(.tail)
+                    Text(state == .stillOpen ? L("\(app.name) is waiting for you", "\(app.name) wartet auf dich") : app.name).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 4)
                     if state == nil { Text(app.bytes.asMemory).monospacedDigit().foregroundStyle(Tone.inkSoft) }
                 }
@@ -339,10 +339,10 @@ struct AppMemoryList: View {
             switch state {
             case nil, .stillOpen?:
                 Button { memory.ask(app) } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).frame(width: 26, height: 26).background(.white.opacity(0.08), in: .circle).contentShape(.circle) }
-                    .buttonStyle(PressStyle()).foregroundStyle(Tone.ink).help("\(app.name) beenden").accessibilityLabel("\(app.name) beenden")
+                    .buttonStyle(PressStyle()).foregroundStyle(Tone.ink).help(L("Quit \(app.name)", "\(app.name) beenden")).accessibilityLabel(L("Quit \(app.name)", "\(app.name) beenden"))
             case .asking?:
-                Button("Nein") { memory.keep(app) }.buttonStyle(SideButtonStyle())
-                Button("Beenden") { memory.quit(app) }.buttonStyle(MainButtonStyle(isRemoval: true))
+                Button(L("No", "Nein")) { memory.keep(app) }.buttonStyle(SideButtonStyle())
+                Button(L("Quit", "Beenden")) { memory.quit(app) }.buttonStyle(MainButtonStyle(isRemoval: true))
             case .waiting?: ProgressView().controlSize(.small).frame(width: 26)
             }
         }

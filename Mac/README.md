@@ -1,8 +1,10 @@
 # Abu Cleaner für Mac
 
+*Technical notes, in German. The English guide is on the [front page](../README.md).*
+
 Nativ in SwiftUI, ohne fremde Bibliotheken, ab macOS 14 auf Apple-Chips und Intel. Ins Internet geht nur der Netzwerktest, und nur auf Klick.
 
-**Nur benutzen?** Download und Schritt-für-Schritt-Anleitung stehen auf der [Startseite](../README.md#mac-installieren-und-starten). Hier geht es um Einzelheiten und ums Selberbauen. Alle Befehle laufen in diesem Ordner.
+**Nur benutzen?** Download und Schritt-für-Schritt-Anleitung stehen auf der [Startseite](../README.de.md#mac-installieren-und-starten). Hier geht es um Einzelheiten und ums Selberbauen. Alle Befehle laufen in diesem Ordner.
 
 Beim ersten Start zeigt ein kurzer Rundgang die fünf Bereiche Bereinigen, Speicher, Doppeltes, Programme und Wartung. Er lässt sich überspringen. Noch einmal ansehen: Einstellungen > „Einführung“.
 
@@ -39,6 +41,8 @@ Variante wählen, Fund ansehen, bestätigen, Ergebnis sehen. Danach lässt sich 
 
 **Erscheinungsbild:** In den Einstellungen wählst du „Wie macOS“, „Hell“ oder „Dunkel“, nur für Abu Cleaner.
 
+**Sprache:** Die App startet auf Englisch, egal welche Sprache der Mac hat. In den Einstellungen schaltest du auf Deutsch um. Im Code steht jeder Text als Paar, `L("English", "Deutsch")` für sofort Angezeigtes und `P(…)` für alles, was gespeichert oder später gezeigt wird (`Sources/Shared/Language.swift`). `python3 Scripts/check-language.py` im Hauptordner meldet Texte, die nur in einer Sprache da sind. Der Verlauf auf der Festplatte behält sein bisheriges Format.
+
 **Was wird gelöscht?** Neben jedem Eintrag, der sich entfernen lässt, steht ein kleines „i“. Es erklärt, was das ist, was gerade darin liegt und was nach dem Löschen passiert. Die Texte stehen in `Sources/Core/Explanation.swift` und müssen mit, wenn sich die Löschregeln ändern.
 
 **Einfacher Modus:** zeigt nur Übersicht, Bereinigen, Speicher, Doppeltes, Programme und Verlauf. Entwicklerdaten, Terminalbefehle und unsicher zugeordnete Programmreste blendet er aus.
@@ -62,18 +66,30 @@ Variante wählen, Fund ansehen, bestätigen, Ergebnis sehen. Danach lässt sich 
 - Erlaubt ist nur, was `Sources/Core/SafetyPolicy.swift` ausdrücklich zulässt. Systemdateien, Schlüsselbund, Mediatheken und Apple-Programme sind gesperrt.
 - Unmittelbar vorher wird jedes Objekt erneut geprüft. Hat es sich verändert, bleibt es liegen. Gleiche Dateien werden Byte für Byte verglichen.
 - Dienste hält Abu Cleaner über den von macOS vorgesehenen Schalter an (`launchctl disable`). Das wirkt ab der nächsten Anmeldung und ist umkehrbar.
-- Die App fragt nie nach einem Passwort und führt nichts mit Administratorrechten aus.
+- Abu Cleaner selbst fragt nie nach einem Passwort und führt nichts mit Administratorrechten aus. Braucht ein Programm das Administrator-Passwort, verschiebt es der Finder und fragt selbst danach (siehe unten).
 
 ## Berechtigungen
 
 - **Festplattenvollzugriff:** macht Messung, Restesuche und Papierkorb vollständig. Die Einführung und die Einstellungen zeigen, wie es geht.
 - **Dateien und Ordner:** Ohne Vollzugriff fragt macOS bei der ersten Suche einzeln.
 - **App-Verwaltung:** macOS fragt, wenn du das erste Programm entfernst.
+- **Automation > Finder:** macOS fragt, wenn du das erste Programm entfernst, das ein Administrator-Passwort braucht.
 - **Mitteilungen:** nur, wenn du sie einschaltest.
 
 macOS verrät Apps nicht, ob der Festplattenvollzugriff an ist. Abu Cleaner prüft deshalb, ob sich einer von mehreren geschützten Orten öffnen lässt (`DiskAccess` in `Sources/Core/Volume.swift`): beim Start, bei jedem Wechsel zur App, beim Öffnen des Menüs und laufend, solange die Anleitung zu sehen ist.
 
 Die Freigabe hängt an der Signatur der App. `Scripts/sign.sh` signiert jede Fassung mit demselben eigenen Zertifikat, damit sie Updates übersteht. Es entsteht beim ersten Bauen im Ordner `Signatur/` neben `Mac/`: nicht weitergeben, nicht löschen, nicht hochladen. Wer selbst baut, bekommt ein eigenes. **Einmalig beim Wechsel von 2.0 auf 2.1** muss der Zugriff neu erteilt werden, weil 2.0 noch kein festes Zertifikat hatte: alten Eintrag mit „–“ entfernen, App neu hinzufügen.
+
+### Programme löschen
+
+Zwei Hürden sehen für eine App gleich aus („keine Rechte“), brauchen aber Verschiedenes:
+
+| Programm | Hürde | Lösung |
+| --- | --- | --- |
+| selbst in „Programme“ gezogen | App-Verwaltung | Schalter in den Systemeinstellungen |
+| aus dem App Store oder von einem Installer, gehört `root` oder einem anderen Benutzer | Dateirechte | Administrator-Passwort. Die App-Verwaltung ändert daran nichts. |
+
+`Sources/Core/Obstacle.swift` sieht am Programm nach, welche Hürde es ist. Im zweiten Fall beauftragt `Sources/Core/FinderMover.swift` den Finder per Apple Event, wie beim Ziehen in den Papierkorb. `NSWorkspace.recycle` genügt nicht: Es arbeitet mit den Rechten der eigenen App und scheitert genauso. „Zurückholen“ geht denselben Weg. Dafür braucht die signierte App die Berechtigung in `Resources/App.entitlements` und `NSAppleEventsUsageDescription`.
 
 ## Gestaltung
 

@@ -7,11 +7,11 @@ enum FileKind: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .video: "Videos"
-        case .photo: "Fotos und Bilder"
-        case .music: "Musik und Ton"
-        case .document: "Dokumente"
-        case .archive: "Archive und Installationsdateien"
-        case .other: "Anderes"
+        case .photo: L("Photos and images", "Fotos und Bilder")
+        case .music: L("Music and audio", "Musik und Ton")
+        case .document: L("Documents", "Dokumente")
+        case .archive: L("Archives and installers", "Archive und Installationsdateien")
+        case .other: L("Other", "Anderes")
         }
     }
     var symbol: String {

@@ -7,8 +7,8 @@ struct StartupItem: Identifiable, Hashable, Sendable {
     let program: String?
     /// Programm, zu dem der Eintrag gehört oder vermutlich gehört.
     let owner: String
-    let purpose: String
-    let timing: String
+    let purpose: Phrase
+    let timing: Phrase
     let scope: Scope
     let programMissing: Bool
     var isPaused: Bool
@@ -81,26 +81,26 @@ struct StartupScanner: Sendable {
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
-    static func purpose(label: String, program: String?) -> String {
+    static func purpose(label: String, program: String?) -> Phrase {
         let text = (label + " " + ((program ?? "") as NSString).lastPathComponent).lowercased()
         func mentions(_ words: String...) -> Bool { words.contains { text.contains($0) } }
-        if mentions("update", "keystone", "upgrade") { return "Vermutlich für Updates." }
-        if mentions("sync", "cloud", "drive", "backup") { return "Vermutlich für Abgleich oder Sicherung." }
-        if mentions("vpn", "network", "proxy") { return "Vermutlich fürs Netzwerk." }
-        if mentions("print", "scan", "driver") { return "Vermutlich für ein Gerät." }
-        if mentions("helper", "agent", "launcher", "service") { return "Hilft im Hintergrund." }
-        return "Zweck unklar."
+        if mentions("update", "keystone", "upgrade") { return P("Probably for updates.", "Vermutlich für Updates.") }
+        if mentions("sync", "cloud", "drive", "backup") { return P("Probably for syncing or backup.", "Vermutlich für Abgleich oder Sicherung.") }
+        if mentions("vpn", "network", "proxy") { return P("Probably for networking.", "Vermutlich fürs Netzwerk.") }
+        if mentions("print", "scan", "driver") { return P("Probably for a device.", "Vermutlich für ein Gerät.") }
+        if mentions("helper", "agent", "launcher", "service") { return P("Helps in the background.", "Hilft im Hintergrund.") }
+        return P("Purpose unclear.", "Zweck unklar.")
     }
 
-    static func timing(_ plist: [String: Any], scope: StartupItem.Scope) -> String {
-        if plist["KeepAlive"] as? Bool == true { return "Läuft ständig." }
+    static func timing(_ plist: [String: Any], scope: StartupItem.Scope) -> Phrase {
+        if plist["KeepAlive"] as? Bool == true { return P("Always running.", "Läuft ständig.") }
         if let seconds = plist["StartInterval"] as? Int, seconds > 0 {
             let minutes = max(1, seconds / 60)
-            return minutes < 60 ? "Wird etwa alle \(minutes) Minuten kurz aktiv."
-                : minutes < 120 ? "Wird etwa jede Stunde kurz aktiv." : "Wird etwa alle \(minutes / 60) Stunden kurz aktiv."
+            return minutes < 60 ? P("Runs briefly about every \(minutes) minutes.", "Wird etwa alle \(minutes) Minuten kurz aktiv.")
+                : minutes < 120 ? P("Runs briefly about every hour.", "Wird etwa jede Stunde kurz aktiv.") : P("Runs briefly about every \(minutes / 60) hours.", "Wird etwa alle \(minutes / 60) Stunden kurz aktiv.")
         }
-        if plist["StartCalendarInterval"] != nil { return "Wird zu festen Zeiten kurz aktiv." }
-        if plist["RunAtLoad"] as? Bool == true { return scope == .system ? "Startet mit dem Mac." : "Startet, wenn du dich anmeldest." }
-        return "Startet nur, wenn er gebraucht wird."
+        if plist["StartCalendarInterval"] != nil { return P("Runs briefly at set times.", "Wird zu festen Zeiten kurz aktiv.") }
+        if plist["RunAtLoad"] as? Bool == true { return scope == .system ? P("Starts with the Mac.", "Startet mit dem Mac.") : P("Starts when you log in.", "Startet, wenn du dich anmeldest.") }
+        return P("Starts only when needed.", "Startet nur, wenn er gebraucht wird.")
     }
 }

@@ -8,8 +8,8 @@ public static class StorageCategories
 {
     public static string Title(this StorageCategory category) => category switch
     {
-        StorageCategory.Documents => "Dokumente & Desktop", StorageCategory.Downloads => "Downloads", StorageCategory.Pictures => "Bilder",
-        StorageCategory.Media => "Musik & Videos", _ => "App-Daten",
+        StorageCategory.Documents => L("Documents & Desktop", "Dokumente & Desktop"), StorageCategory.Downloads => "Downloads", StorageCategory.Pictures => L("Pictures", "Bilder"),
+        StorageCategory.Media => L("Music & videos", "Musik & Videos"), _ => L("App data", "App-Daten"),
     };
     public static string[] Folders(this StorageCategory category, Places places) => category switch
     {

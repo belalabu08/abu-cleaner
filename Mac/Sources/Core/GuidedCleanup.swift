@@ -12,8 +12,8 @@ struct GuidedItem: Identifiable, Hashable, Sendable {
         case delete(TrashItem)   // liegt schon im Papierkorb, wird endgültig gelöscht
     }
     let step: Step
-    let title: String
-    var note: String?
+    let title: Phrase
+    var note: Phrase?
     /// Vorausgewählt ist nur, was Programme selbst neu anlegen oder laden.
     let preselected: Bool
 
@@ -28,28 +28,28 @@ struct GuidedGroup: Identifiable, Sendable {
 
         var title: String {
             switch self {
-            case .caches: "Zwischenspeicher"
-            case .logs: "Protokolle"
-            case .temporary: "Temporäre Dateien"
-            case .partials: "Abgebrochene Downloads"
-            case .developer: "Entwicklerdaten"
-            case .startup: "Autostart-Reste"
-            case .installers: "Alte Installer"
-            case .duplicates: "Doppelte Dateien"
-            case .trash: "Papierkorb"
+            case .caches: L("Caches", "Zwischenspeicher")
+            case .logs: L("Logs", "Protokolle")
+            case .temporary: L("Temporary files", "Temporäre Dateien")
+            case .partials: L("Unfinished downloads", "Abgebrochene Downloads")
+            case .developer: L("Developer files", "Entwicklerdaten")
+            case .startup: L("Startup leftovers", "Autostart-Reste")
+            case .installers: L("Old installers", "Alte Installer")
+            case .duplicates: L("Duplicate files", "Doppelte Dateien")
+            case .trash: L("Trash", "Papierkorb")
             }
         }
         var explanation: String {
             switch self {
-            case .caches: "Legen Programme selbst neu an"
-            case .logs: "Alte Aufzeichnungen"
-            case .temporary: "Seit einer Woche unberührt"
-            case .partials: "Seit einer Woche unfertig"
-            case .developer: "Werden neu geladen, das kann dauern"
-            case .startup: "Das Programm dazu fehlt"
-            case .installers: "In „Downloads“, älter als zwei Wochen"
-            case .duplicates: "Eine Fassung bleibt immer"
-            case .trash: "Lässt sich danach nicht zurückholen"
+            case .caches: L("Apps recreate these themselves", "Legen Programme selbst neu an")
+            case .logs: L("Old records", "Alte Aufzeichnungen")
+            case .temporary: L("Untouched for a week", "Seit einer Woche unberührt")
+            case .partials: L("Unfinished for a week", "Seit einer Woche unfertig")
+            case .developer: L("Will be downloaded again, which can take a while", "Werden neu geladen, das kann dauern")
+            case .startup: L("Their app is gone", "Das Programm dazu fehlt")
+            case .installers: L("In “Downloads”, older than two weeks", "In „Downloads“, älter als zwei Wochen")
+            case .duplicates: L("One copy always stays", "Eine Fassung bleibt immer")
+            case .trash: L("Can’t be restored afterwards", "Lässt sich danach nicht zurückholen")
             }
         }
     }
@@ -94,7 +94,7 @@ struct GuidedScanner: Sendable {
         var result = GuidedFindings()
         var lists: [GuidedGroup.Kind: [GuidedItem]] = [:]
 
-        meter.update { $0.phase = "Überflüssige Dateien suchen" }
+        meter.update { $0.phase = P("Looking for unneeded files", "Überflüssige Dateien suchen") }
         var scanner = CleanupScanner(places: places)
         scanner.includesDeveloper = mode == .thorough && includesDeveloper
         if mode == .quick { scanner.deadline = Date().addingTimeInterval(quickLimit) } else { scanner.minimumBytes = 100_000 }
@@ -113,15 +113,15 @@ struct GuidedScanner: Sendable {
             let isDelicate = item.kind == .caches && Self.delicateCaches.contains(name)
             lists[Self.kind(of: item.kind), default: []].append(GuidedItem(
                 step: .move(removal), title: item.title,
-                note: isDelicate ? "Kann auch die lokale Änderungsgeschichte deiner Projekte enthalten." : nil,
+                note: isDelicate ? P("May also contain your projects’ local history.", "Kann auch die lokale Änderungsgeschichte deiner Projekte enthalten.") : nil,
                 preselected: item.kind != .installers && !isDelicate))
         }
 
         if scanner.isLate { result.isPartial = true } else {
-            meter.update { $0.phase = "Papierkorb ansehen" }
+            meter.update { $0.phase = P("Checking the Trash", "Papierkorb ansehen") }
             let trash = TrashEmptier(places: places).contents()
             result.trashIsReadable = trash != nil
-            lists[.trash] = (trash ?? []).map { GuidedItem(step: .delete($0), title: $0.url.lastPathComponent, preselected: false) }
+            lists[.trash] = (trash ?? []).map { GuidedItem(step: .delete($0), title: Phrase($0.url.lastPathComponent), preselected: false) }
         }
         try Task.checkCancellation()
 
@@ -129,8 +129,8 @@ struct GuidedScanner: Sendable {
             lists[.startup] = StartupScanner(places: places).scan().compactMap { item in
                 // Auf einem nicht angeschlossenen Laufwerk fehlt das Programm nur gerade.
                 guard item.canRemove, item.program?.hasPrefix("/Volumes/") == false, let stamp = FileStamp(url: item.url) else { return nil }
-                let removal = RemovalItem(url: item.url, title: "Autostart: \(item.owner)", bytes: stamp.size, scope: .leftover, stamp: stamp, risk: .low, about: .orphan(owner: item.owner, program: item.program))
-                return GuidedItem(step: .move(removal), title: item.owner, preselected: true)
+                let removal = RemovalItem(url: item.url, title: CleanupItem.loginItem(item.owner), bytes: stamp.size, scope: .leftover, stamp: stamp, risk: .low, about: .orphan(owner: item.owner, program: item.program))
+                return GuidedItem(step: .move(removal), title: Phrase(item.owner), preselected: true)
             }
             let listed = Set(lists.values.joined().map(\.url.path))
             do {
@@ -153,12 +153,12 @@ struct GuidedScanner: Sendable {
         guard !group.files.contains(where: { listed.contains($0.url.path) }) else { return [] }
         return group.files.compactMap { file in
             guard file.url != group.suggestedKeeper, !group.clones.contains(file.url), !file.isInCloud else { return nil }
-            var removal = RemovalItem(url: file.url, title: file.url.lastPathComponent, bytes: file.bytes, scope: .personalFile, stamp: file.stamp)
+            var removal = RemovalItem(url: file.url, title: Phrase(file.url.lastPathComponent), bytes: file.bytes, scope: .personalFile, stamp: file.stamp)
             removal.twin = group.suggestedKeeper
             removal.risk = .low
             removal.about = .file(file.url, isInCloud: false, twin: group.suggestedKeeper.lastPathComponent)
-            return GuidedItem(step: .move(removal), title: file.url.lastPathComponent,
-                              note: "Bleibt erhalten: \(group.suggestedKeeper.shortPath(home: places.home))", preselected: false)
+            return GuidedItem(step: .move(removal), title: Phrase(file.url.lastPathComponent),
+                              note: P("Stays: \(group.suggestedKeeper.shortPath(home: places.home))", "Bleibt erhalten: \(group.suggestedKeeper.shortPath(home: places.home))"), preselected: false)
         }
     }
 
@@ -187,7 +187,7 @@ struct GuidedCleaner: Sendable {
             case .move(let removal):
                 // Zwischen Suche und Bestätigung kann ein Programm gestartet worden sein.
                 if removal.scope == .cleanup, let app = Self.user(of: item, running: running) {
-                    started.append(RemovalFailure(item: removal, message: "\(app) läuft inzwischen und benutzt diese Daten vielleicht.", needsPermission: false))
+                    started.append(RemovalFailure(item: removal, message: P("\(app) has started running and may be using this data.", "\(app) läuft inzwischen und benutzt diese Daten vielleicht.")))
                 } else { moves.append(removal) }
             }
         }
@@ -212,6 +212,6 @@ struct GuidedCleaner: Sendable {
 
     private static func user(of item: GuidedItem, running: [RunningApp]) -> String? {
         if item.url.path.contains("/Library/Developer/") { return running.first { $0.bundleID == "com.apple.dt.Xcode" }?.name }
-        return CleanupScanner.user(of: item.url.lastPathComponent, title: item.title, running: running)
+        return CleanupScanner.user(of: item.url.lastPathComponent, title: item.title.german, running: running)
     }
 }

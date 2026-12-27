@@ -73,13 +73,13 @@ public sealed class TrayPanel : Window
         var now = Model.Page.Peek;
         return Ui.V(14, Hero().Arrives(0), new Live(Readings).Arrives(1),
             Ui.V(8,
-                Ui.Even(8, Tile("stars", "Bereinigen", null, () => Leave(Page.Guide, () => Model.Guide.Start(CleanMode.Quick))).Arrives(2),
-                    new Live(() => { var bytes = (Model.Trash.Value ?? []).Sum(item => item.Bytes); return Tile("trash", "Papierkorb", bytes > 0 ? bytes.Size() : null, () => Leave(Page.Care, Model.ReviewTrash)); }).Arrives(3)),
-                Ui.Even(8, Tile("pageclock", "Große Dateien", null, () => Leave(Page.Storage, () => { Model.StorageTab.Value = StorageTab.Large; if (Model.Storage.State.Peek == ScanState.Idle) Model.ScanStorage(Model.Places.Home); })).Arrives(4),
-                    Tile("windowx", "Apps beenden", null, () => area.Value = Area.Apps).Arrives(5)),
-                new Live(() => Tile("gauge", "Netzwerktest", Model.Network.Summary, OpenNetwork)).Arrives(6)),
-            Ui.H(2, new Tap(Ui.H(7, new Icon("window", 16, Tone.Accent), Ui.Medium("Öffnen", 13, Tone.Accent)), () => Leave(now, () => { })).Says("Abu Cleaner öffnen"), Ui.Spacer(),
-                Buttons.Symbol("gear", "Einstellungen", () => Leave(now, () => Model.ShowsSettings.Value = true), 18).Pad(6, 0), Buttons.Symbol("power", "Abu Cleaner beenden", quit, 18)).Arrives(7));
+                Ui.Even(8, Tile("stars", L("Clean Up", "Bereinigen"), null, () => Leave(Page.Guide, () => Model.Guide.Start(CleanMode.Quick))).Arrives(2),
+                    new Live(() => { var bytes = (Model.Trash.Value ?? []).Sum(item => item.Bytes); return Tile("trash", L("Recycle Bin", "Papierkorb"), bytes > 0 ? bytes.Size() : null, () => Leave(Page.Care, Model.ReviewTrash)); }).Arrives(3)),
+                Ui.Even(8, Tile("pageclock", L("Large files", "Große Dateien"), null, () => Leave(Page.Storage, () => { Model.StorageTab.Value = StorageTab.Large; if (Model.Storage.State.Peek == ScanState.Idle) Model.ScanStorage(Model.Places.Home); })).Arrives(4),
+                    Tile("windowx", L("Quit apps", "Apps beenden"), null, () => area.Value = Area.Apps).Arrives(5)),
+                new Live(() => Tile("gauge", L("Network test", "Netzwerktest"), Model.Network.Summary, OpenNetwork)).Arrives(6)),
+            Ui.H(2, new Tap(Ui.H(7, new Icon("window", 16, Tone.Accent), Ui.Medium(L("Open", "Öffnen"), 13, Tone.Accent)), () => Leave(now, () => { })).Says(L("Open Abu Cleaner", "Abu Cleaner öffnen")), Ui.Spacer(),
+                Buttons.Symbol("gear", L("Settings", "Einstellungen"), () => Leave(now, () => Model.ShowsSettings.Value = true), 18).Pad(6, 0), Buttons.Symbol("power", L("Quit Abu Cleaner", "Abu Cleaner beenden"), quit, 18)).Arrives(7));
     }
 
     /// <summary>Ein Klick startet sofort. Liegt schon ein Ergebnis vor, wird es gezeigt statt neu gemessen.</summary>
@@ -100,7 +100,7 @@ public sealed class TrayPanel : Window
         return Ui.H(18, ring, new Live(() =>
         {
             var phase = memory.Now.Value; var report = memory.Report; var needsQuitting = phase == MemoryModel.Phase.Done && report is not null && (report.WasUnderPressure || !report.IsNoticeable);
-            return Ui.V(10, Outcome(phase, report), needsQuitting ? Buttons.Main("Apps beenden", () => area.Value = Area.Apps) : Buttons.Main("RAM bereinigen", memory.Clean, phase != MemoryModel.Phase.Running).Tip("Räumt ungenutzten Speicher zusammen. Beendet keine Apps.")).Middle();
+            return Ui.V(10, Outcome(phase, report), needsQuitting ? Buttons.Main(L("Quit apps", "Apps beenden"), () => area.Value = Area.Apps) : Buttons.Main(L("Free up RAM", "RAM bereinigen"), memory.Clean, phase != MemoryModel.Phase.Running).Tip(L("Tidies up unused memory. Doesn’t quit any apps.", "Räumt ungenutzten Speicher zusammen. Beendet keine Apps."))).Middle();
         }, () => memory.Now.Value, new(0, 8)).Fill()).Size(height: 118);
     }
 
@@ -109,34 +109,34 @@ public sealed class TrayPanel : Window
         static Control Line(string title, string text) => Ui.V(2, Ui.Bold(title, 14), Ui.Soft(text));
         return phase switch
         {
-            MemoryModel.Phase.Running => Line("Läuft …", "Apps bleiben offen"),
-            MemoryModel.Phase.Done when report!.WasUnderPressure => Line("RAM ist knapp", "Hier hilft nur Beenden"),
-            MemoryModel.Phase.Done when report!.IsNoticeable => Ui.V(2, Ui.H(6, new Icon("check", 16, Tone.Good, 2.6), Parts.CountUp(report.Freed, 17, format: bytes => bytes.Memory())).Left(), Ui.Soft("weniger belegt")),
-            MemoryModel.Phase.Done => Line("Schon aufgeräumt", "Mehr geht nur mit Beenden"),
-            MemoryModel.Phase.Failed => Line("Nicht messbar", "Versuch es noch mal"),
-            _ => new Live(() => Model.Monitor.Memory.Value is { } now ? Line($"{now.Used.Memory()} belegt", $"von {now.Total.Memory()}") : Line("Wird gemessen", " ")),
+            MemoryModel.Phase.Running => Line(L("Running…", "Läuft …"), L("Your apps stay open", "Apps bleiben offen")),
+            MemoryModel.Phase.Done when report!.WasUnderPressure => Line(L("RAM is running low", "RAM ist knapp"), L("Only quitting apps helps now", "Hier hilft nur Beenden")),
+            MemoryModel.Phase.Done when report!.IsNoticeable => Ui.V(2, Ui.H(6, new Icon("check", 16, Tone.Good, 2.6), Parts.CountUp(report.Freed, 17, format: bytes => bytes.Memory())).Left(), Ui.Soft(L("less in use", "weniger belegt"))),
+            MemoryModel.Phase.Done => Line(L("Already tidy", "Schon aufgeräumt"), L("Quit apps to free up more", "Mehr geht nur mit Beenden")),
+            MemoryModel.Phase.Failed => Line(L("Can’t be measured", "Nicht messbar"), L("Please try again", "Versuch es noch mal")),
+            _ => new Live(() => Model.Monitor.Memory.Value is { } now ? Line(L($"{now.Used.Memory()} used", $"{now.Used.Memory()} belegt"), L($"of {now.Total.Memory()}", $"von {now.Total.Memory()}")) : Line(L("Measuring", "Wird gemessen"), " ")),
         };
     }
 
     /// <summary>Kleiner Messwert mit Symbol darüber und Namen darunter.</summary>
     internal static Control Reading(string symbol, string title, string? value, string? tip = null, string? unit = null) => Ui.V(3, new Icon(symbol, 16, Tone.Accent).Center(), Ui.Text(value ?? "–", 12, value is null ? Tone.InkSoft : Tone.Ink, FontWeight.SemiBold).Centered(),
-        unit is null ? null : Ui.Soft(unit, 10).Centered(), Ui.Soft(title, 10).Centered()).Tip(tip).Says($"{title}: {(value is null ? "unbekannt" : $"{value} {unit}".Trim())}");
+        unit is null ? null : Ui.Soft(unit, 10).Centered(), Ui.Soft(title, 10).Centered()).Tip(tip).Says($"{title}: {(value is null ? L("unknown", "unbekannt") : $"{value} {unit}".Trim())}");
     internal static Control Strip(params Control[] readings) => new Border { Background = new SolidColorBrush(Tone.Hex(0xFFFFFF, .06)), CornerRadius = new(14), Padding = new(0, 10), Child = Ui.Even(0, readings) };
     /// <summary>Kopf einer Unterseite mit dem Weg zurück.</summary>
     internal static Control Header(string title, Action back, Control? end = null) =>
-        Ui.H(8, new Tap(new Border { Width = 28, Height = 28, CornerRadius = new(14), Background = new SolidColorBrush(Tone.Hex(0xFFFFFF, .08)), Child = new Icon("left", 13, Tone.Ink, 2.4).Center() }, back).Says("Zurück"), Ui.Display(title, 14).Fill(), end);
+        Ui.H(8, new Tap(new Border { Width = 28, Height = 28, CornerRadius = new(14), Background = new SolidColorBrush(Tone.Hex(0xFFFFFF, .08)), Child = new Icon("left", 13, Tone.Ink, 2.4).Center() }, back).Says(L("Back", "Zurück")), Ui.Display(title, 14).Fill(), end);
 
     private static Control Readings()
     {
         var monitor = Model.Monitor; var network = monitor.Network.Value; var volume = monitor.Volume.Value ?? Model.Volume.Value;
-        List<Control> all = [Reading("cpu", "CPU", monitor.Cpu.Value?.Percent()), Reading("drive", "Frei", volume?.Available.ShortSize()), Reading("network", "Netz", network?.Down.Rate(), network is { } rate ? $"↓ {rate.Down.Rate()}   ↑ {rate.Up.Rate()}" : "Netzwerk")];
-        if (monitor.Battery.Value is { } battery) all.Add(Reading(battery.IsCharging ? "charging" : "battery", "Akku", $"{battery.Percent} %", BatteryText(battery)));
+        List<Control> all = [Reading("cpu", "CPU", monitor.Cpu.Value?.Percent()), Reading("drive", L("Free", "Frei"), volume?.Available.ShortSize()), Reading("network", L("Network", "Netz"), network?.Down.Rate(), network is { } rate ? $"↓ {rate.Down.Rate()}   ↑ {rate.Up.Rate()}" : L("Network", "Netzwerk"))];
+        if (monitor.Battery.Value is { } battery) all.Add(Reading(battery.IsCharging ? "charging" : "battery", L("Battery", "Akku"), L($"{battery.Percent}%", $"{battery.Percent} %"), BatteryText(battery)));
         return Strip([.. all]);
     }
     private static string BatteryText(BatteryReading battery)
     {
         var time = battery.MinutesLeft is { } minutes ? minutes >= 60 ? $"{minutes / 60} h {minutes % 60} min" : $"{minutes} min" : null;
-        return battery.IsCharging ? time is null ? "Lädt" : $"Voll in {time}" : battery.IsPluggedIn ? "Am Netz" : time is null ? "Akku" : $"Noch {time}";
+        return battery.IsCharging ? time is null ? L("Charging", "Lädt") : L($"Full in {time}", $"Voll in {time}") : battery.IsPluggedIn ? L("Plugged in", "Am Netz") : time is null ? L("Battery", "Akku") : L($"{time} left", $"Noch {time}");
     }
 
     private static Control Tile(string symbol, string title, string? detail, Action action) => new PanelTile(symbol, title, detail, action);
@@ -147,7 +147,7 @@ public sealed class TrayPanel : Window
     {
         var memory = Model.Memory;
         var list = Ui.V(10,
-            Header("Apps im RAM", () => area.Value = Area.Home, new Live(() => memory.FreedByQuitting.Value is { } freed ? Ui.Bold(freed >= 50 << 20 ? $"{freed.Memory()} frei" : "Kaum Unterschied", 12, Tone.Good) : null)),
+            Header(L("Apps in RAM", "Apps im RAM"), () => area.Value = Area.Home, new Live(() => memory.FreedByQuitting.Value is { } freed ? Ui.Bold(freed >= 50 << 20 ? L($"{freed.Memory()} free", $"{freed.Memory()} frei") : L("Hardly any difference", "Kaum Unterschied"), 12, Tone.Good) : null)),
             new Live(() =>
             {
                 var apps = memory.Apps.Value; if (apps.Count == 0) return Ui.Busy().Size(height: 120);
@@ -155,7 +155,7 @@ public sealed class TrayPanel : Window
                 foreach (var app in apps) rows.Children.Add(Row(app, app.Bytes / (double)most));
                 return rows;
             }),
-            Ui.Soft("Ungesichertes? Die App fragt vorher nach.", 11));
+            Ui.Soft(L("Unsaved work? The app will ask first.", "Ungesichertes? Die App fragt vorher nach."), 11));
         _ = memory.LoadApps();
         return Ui.Z(new Ticker(4, () => _ = memory.LoadApps()), list);
     }
@@ -168,11 +168,11 @@ public sealed class TrayPanel : Window
             MemoryModel.Quitting? state = memory.Asked.Value.TryGetValue(app.Id, out var known) ? known : null; var isStillOpen = state == MemoryModel.Quitting.StillOpen;
             Control end = state switch
             {
-                MemoryModel.Quitting.Asking => Ui.H(6, Buttons.Side("Nein", () => memory.Keep(app)), Buttons.Removal("Beenden", () => memory.Quit(app))),
+                MemoryModel.Quitting.Asking => Ui.H(6, Buttons.Side(L("No", "Nein"), () => memory.Keep(app)), Buttons.Removal(L("Quit", "Beenden"), () => memory.Quit(app))),
                 MemoryModel.Quitting.Waiting => Ui.Busy(),
-                _ => new Tap(new Border { Width = 26, Height = 26, CornerRadius = new(13), Background = new SolidColorBrush(Tone.Hex(0xFFFFFF, .08)), Child = new Icon("close", 11, Tone.Ink, 2.6).Center() }, () => memory.Ask(app)).Tip($"{app.Name} beenden").Says($"{app.Name} beenden"),
+                _ => new Tap(new Border { Width = 26, Height = 26, CornerRadius = new(13), Background = new SolidColorBrush(Tone.Hex(0xFFFFFF, .08)), Child = new Icon("close", 11, Tone.Ink, 2.6).Center() }, () => memory.Ask(app)).Tip(L($"Quit {app.Name}", $"{app.Name} beenden")).Says(L($"Quit {app.Name}", $"{app.Name} beenden")),
             };
-            return Ui.H(10, Ui.V(4, Ui.H(6, Ui.Medium(isStillOpen ? $"{app.Name} wartet auf dich" : app.Name, 12, isStillOpen ? Tone.Caution : Tone.Ink).Fill(), state is null ? Ui.Soft(app.Bytes.Memory()) : null), state is null ? new Bar(share, brush: Tone.Orbit) : null).Middle().Fill(), end);
+            return Ui.H(10, Ui.V(4, Ui.H(6, Ui.Medium(isStillOpen ? L($"{app.Name} is waiting for you", $"{app.Name} wartet auf dich") : app.Name, 12, isStillOpen ? Tone.Caution : Tone.Ink).Fill(), state is null ? Ui.Soft(app.Bytes.Memory()) : null), state is null ? new Bar(share, brush: Tone.Orbit) : null).Middle().Fill(), end);
         }).Fill()).Size(height: 34);
     }
 }

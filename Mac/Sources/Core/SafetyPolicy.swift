@@ -8,7 +8,7 @@ enum RemovalScope: String, Codable, Sendable {
     case leftover       // Zugehörige Datei eines Programms
 }
 
-enum Refusal: LocalizedError, Equatable {
+enum Refusal: Error, Equatable {
     case missing
     case changed
     case symlink
@@ -20,18 +20,18 @@ enum Refusal: LocalizedError, Equatable {
     case twinMissing
     case companionMissing
 
-    var errorDescription: String? {
+    var reason: Phrase {
         switch self {
-        case .missing: "Ist nicht mehr vorhanden."
-        case .changed: "Wurde seit der Suche verändert und deshalb nicht angefasst. Bitte neu suchen."
-        case .symlink: "Ist nur ein Verweis auf einen anderen Ort und bleibt deshalb liegen."
-        case .outsideAllowedArea: "Liegt außerhalb der Bereiche, in denen Abu Cleaner aufräumen darf."
-        case .protectedLocation: "Gehört zu einem geschützten Ordner."
-        case .insidePackage: "Ist Teil einer Mediathek oder eines Pakets und würde dort fehlen."
-        case .appleItem: "Gehört zu macOS."
-        case .ownApp: "Abu Cleaner kann sich nicht selbst entfernen."
-        case .twinMissing: "Die Kopie, die bleiben soll, ist nicht mehr identisch. Zur Sicherheit wurde nichts entfernt."
-        case .companionMissing: "Das Foto, das bleiben soll, ist nicht mehr da. Zur Sicherheit wurde nichts entfernt."
+        case .missing: P("No longer exists.", "Ist nicht mehr vorhanden.")
+        case .changed: P("Has changed since the scan, so it wasn’t touched. Please scan again.", "Wurde seit der Suche verändert und deshalb nicht angefasst. Bitte neu suchen.")
+        case .symlink: P("Is only a link to another place, so it stays.", "Ist nur ein Verweis auf einen anderen Ort und bleibt deshalb liegen.")
+        case .outsideAllowedArea: P("Is outside the areas Abu Cleaner is allowed to clean up.", "Liegt außerhalb der Bereiche, in denen Abu Cleaner aufräumen darf.")
+        case .protectedLocation: P("Belongs to a protected folder.", "Gehört zu einem geschützten Ordner.")
+        case .insidePackage: P("Is part of a media library or package and would be missing there.", "Ist Teil einer Mediathek oder eines Pakets und würde dort fehlen.")
+        case .appleItem: P("Is part of macOS.", "Gehört zu macOS.")
+        case .ownApp: P("Abu Cleaner can’t remove itself.", "Abu Cleaner kann sich nicht selbst entfernen.")
+        case .twinMissing: P("The copy that should stay is no longer identical. To be safe, nothing was removed.", "Die Kopie, die bleiben soll, ist nicht mehr identisch. Zur Sicherheit wurde nichts entfernt.")
+        case .companionMissing: P("The photo that should stay is gone. To be safe, nothing was removed.", "Das Foto, das bleiben soll, ist nicht mehr da. Zur Sicherheit wurde nichts entfernt.")
         }
     }
 }

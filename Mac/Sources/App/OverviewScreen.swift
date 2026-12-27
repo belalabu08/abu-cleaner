@@ -15,14 +15,14 @@ struct OverviewScreen: View {
         }
         // Klone zählen beim Messen mehrfach; der Rest darf deshalb nicht negativ werden.
         let rest = max(0, volume.used - parts.reduce(0) { $0 + $1.bytes })
-        return parts + [Stratum(id: "system", title: measured ? "macOS, Übriges" : "Belegt", bytes: rest, color: Tone.system, style: measured ? .plain : .sea)]
+        return parts + [Stratum(id: "system", title: measured ? L("macOS, other", "macOS, Übriges") : L("Used", "Belegt"), bytes: rest, color: Tone.system, style: measured ? .plain : .sea)]
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(title: "Übersicht", text: "Dein Mac auf einen Blick") {
-                if model.isAnalyzing { Button("Abbrechen") { model.cancelAnalysis() }.buttonStyle(SideButtonStyle()) }
-                else if measured { Button("Neu untersuchen") { model.analyze() }.buttonStyle(SideButtonStyle()) }
+            ScreenHeader(title: L("Overview", "Übersicht"), text: L("Your Mac at a glance", "Dein Mac auf einen Blick")) {
+                if model.isAnalyzing { Button(L("Cancel", "Abbrechen")) { model.cancelAnalysis() }.buttonStyle(SideButtonStyle()) }
+                else if measured { Button(L("Scan again", "Neu untersuchen")) { model.analyze() }.buttonStyle(SideButtonStyle()) }
             }
             // Misst den angebotenen Platz, nicht den, den der Inhalt gern hätte.
             Color.clear.frame(height: 0).onGeometryChange(for: Bool.self) { $0.size.width < 830 } action: { isNarrow = $0 }
@@ -30,16 +30,16 @@ struct OverviewScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if model.volume == nil {
-                        Message(symbol: "externaldrive.badge.questionmark", title: "Speicher nicht lesbar",
+                        Message(symbol: "externaldrive.badge.questionmark", title: L("Couldn’t read storage", "Speicher nicht lesbar"),
                                 text: nil) {
-                            Button("Erneut versuchen") { model.refreshEnvironment() }.buttonStyle(SideButtonStyle())
+                            Button(L("Try again", "Erneut versuchen")) { model.refreshEnvironment() }.buttonStyle(SideButtonStyle())
                         }.card()
                     }
                     if let report = model.currentReport { sessionCard(report) }
                     if measured {
                         if model.homeMap?.skippedProtected == true {
-                            Notice(symbol: "lock", tint: Tone.caution, text: "Geschützte Ordner fehlen") {
-                                Button("Zugriff erlauben") { model.showsSettings = true }.buttonStyle(SideButtonStyle())
+                            Notice(symbol: "lock", tint: Tone.caution, text: L("Protected folders not included", "Geschützte Ordner fehlen")) {
+                                Button(L("Allow access", "Zugriff erlauben")) { model.showsSettings = true }.buttonStyle(SideButtonStyle())
                             }
                         }
                         suggestions.transition(Motion.arrive)
@@ -56,7 +56,7 @@ struct OverviewScreen: View {
 
     /// Links wie voll, in der Mitte der nächste Schritt, rechts wofür der Platz draufgeht. Vor und nach der Untersuchung gleich aufgeteilt.
     private func storage(_ volume: VolumeInfo) -> some View {
-        let strata = strata(volume), legend = [Stratum(id: VesselView.freeID, title: "Frei", bytes: volume.available, color: Tone.free)] + strata
+        let strata = strata(volume), legend = [Stratum(id: VesselView.freeID, title: L("Free", "Frei"), bytes: volume.available, color: Tone.free)] + strata
         let shown = legend.first { $0.id == highlighted && $0.id != VesselView.freeID }, bytes = shown?.bytes ?? volume.available
         return HStack(spacing: isNarrow ? 18 : 26) {
             HStack(spacing: 12) {
@@ -68,11 +68,11 @@ struct OverviewScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(bytes.asSize)
                     .font(.display(isNarrow ? 30 : 38)).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(bytes))).foregroundStyle(Tone.ink)
-                Text(shown.map { "\($0.title) · \((Double($0.bytes) / Double(max(1, volume.total))).asShare)" } ?? "frei von \(volume.total.asSize)").font(.system(size: 13)).foregroundStyle(Tone.inkSoft).lineLimit(1).padding(.top, 3)
+                Text(shown.map { "\($0.title) · \((Double($0.bytes) / Double(max(1, volume.total))).asShare)" } ?? L("free of \(volume.total.asSize)", "frei von \(volume.total.asSize)")).font(.system(size: 13)).foregroundStyle(Tone.inkSoft).lineLimit(1).padding(.top, 3)
                 if let trend { Text(trend).font(.system(size: 12)).foregroundStyle(Tone.inkSoft).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 2) }
                 VStack(alignment: .leading, spacing: 8) {
-                    Button("Schnell bereinigen") { clean(.quick) }.buttonStyle(MainButtonStyle()).help(CleanMode.quick.summary)
-                    Button("Gründlich bereinigen") { clean(.thorough) }.buttonStyle(SideButtonStyle()).help(CleanMode.thorough.summary)
+                    Button(L("Quick clean", "Schnell bereinigen")) { clean(.quick) }.buttonStyle(MainButtonStyle()).help(CleanMode.quick.summary)
+                    Button(L("Deep clean", "Gründlich bereinigen")) { clean(.thorough) }.buttonStyle(SideButtonStyle()).help(CleanMode.thorough.summary)
                 }
                 .disabled(model.guide.isBusy).padding(.top, 18)
             }
@@ -84,8 +84,8 @@ struct OverviewScreen: View {
                 else if model.isAnalyzing { progress }
                 else {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Wohin geht\nder Platz?").font(.display(17)).foregroundStyle(Tone.ink)
-                        Button("Mac untersuchen") { model.analyze() }.buttonStyle(SideButtonStyle())
+                        Text(L("Where did all\nthe space go?", "Wohin geht\nder Platz?")).font(.display(17)).foregroundStyle(Tone.ink)
+                        Button(L("Scan Mac", "Mac untersuchen")) { model.analyze() }.buttonStyle(SideButtonStyle())
                     }
                 }
             }
@@ -101,11 +101,11 @@ struct OverviewScreen: View {
     /// Einstieg für alle, die schon wissen, was sie suchen.
     private var shortcuts: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("Selbst nachsehen")
+            SectionTitle(L("Look for yourself", "Selbst nachsehen"))
             HStack(spacing: 14) {
-                ShortcutCard(symbol: "doc.badge.clock", title: "Große Dateien", text: "Was viel Platz braucht") { model.storageTab = .large; model.screen = .storage }
-                ShortcutCard(symbol: "square.on.square", title: "Doppeltes", text: "Gleiche Dateien und Fotos") { model.screen = .duplicates }
-                ShortcutCard(symbol: "square.grid.2x2", title: "Programme", text: "Samt Resten entfernen") { model.appsTab = .installed; model.screen = .apps }
+                ShortcutCard(symbol: "doc.badge.clock", title: L("Large files", "Große Dateien"), text: L("What takes up the most space", "Was viel Platz braucht")) { model.storageTab = .large; model.screen = .storage }
+                ShortcutCard(symbol: "square.on.square", title: L("Duplicates", "Doppeltes"), text: L("Identical files and photos", "Gleiche Dateien und Fotos")) { model.screen = .duplicates }
+                ShortcutCard(symbol: "square.grid.2x2", title: L("Apps", "Programme"), text: L("Remove apps, leftovers included", "Samt Resten entfernen")) { model.appsTab = .installed; model.screen = .apps }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -113,7 +113,7 @@ struct OverviewScreen: View {
 
     private var trend: String? {
         guard let change = SpaceHistory.change(in: model.spaceSamples, days: 30), abs(change.bytes) >= 100_000_000 else { return nil }
-        return "\(change.bytes > 0 ? "+" : "−")\(abs(change.bytes).asSize) seit \(change.since.asDay)"
+        return L("\(change.bytes > 0 ? "+" : "−")\(abs(change.bytes).asSize) since \(change.since.asDay)", "\(change.bytes > 0 ? "+" : "−")\(abs(change.bytes).asSize) seit \(change.since.asDay)")
     }
 
     private var progress: some View {
@@ -121,8 +121,8 @@ struct OverviewScreen: View {
             let now = model.storage.meter.snapshot
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Suche läuft").font(.display(16)).foregroundStyle(Tone.ink)
-                    Text(model.storage.state == .running ? now.files.counted("Datei", "Dateien") : "Gleich fertig")
+                    Text(L("Scanning", "Suche läuft")).font(.display(16)).foregroundStyle(Tone.ink)
+                    Text(model.storage.state == .running ? now.files.counted(L("file", "Datei"), L("files", "Dateien")) : L("Almost done", "Gleich fertig"))
                         .font(.system(size: 13)).monospacedDigit().foregroundStyle(Tone.inkSoft)
                 }
             }
@@ -147,28 +147,28 @@ struct OverviewScreen: View {
                 .contentShape(.rect)
                 .onHover { highlighted = $0 ? stratum.id : nil }
                 .onTapGesture(perform: openFolders)
-                .help("Im Speicher ansehen")
+                .help(L("View in Storage", "Im Speicher ansehen"))
             }
         }
     }
 
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("Vorschläge")
+            SectionTitle(L("Suggestions", "Vorschläge"))
             VStack(spacing: 0) {
                 if model.suggestions.isEmpty {
                     HStack(spacing: 14) {
                         CoreMark(mood: .content, size: 44)
-                        Text("Alles sauber").font(.system(size: 13)).foregroundStyle(Tone.ink)
+                        Text(L("All clean", "Alles sauber")).font(.system(size: 13)).foregroundStyle(Tone.ink)
                         Spacer()
                     }
                     .padding(16)
                 }
                 ForEach(model.suggestions) { suggestion in
-                    SuggestionRow(title: suggestion.title, text: suggestion.reason, risk: suggestion.risk, bytes: suggestion.bytes) { model.follow(suggestion) }
+                    SuggestionRow(title: suggestion.title.text, text: suggestion.reason.text, risk: suggestion.risk, bytes: suggestion.bytes) { model.follow(suggestion) }
                     RowDivider()
                 }
-                SuggestionRow(title: "Doppeltes", text: "Gleiche Dateien und Fotos suchen") { model.screen = .duplicates }
+                SuggestionRow(title: L("Duplicates", "Doppeltes"), text: L("Find identical files and photos", "Gleiche Dateien und Fotos suchen")) { model.screen = .duplicates }
             }
             .card()
         }
@@ -178,11 +178,11 @@ struct OverviewScreen: View {
         HStack(spacing: 14) {
             CoreMark(mood: .content, size: 44)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Gerade aufgeräumt").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
+                Text(L("Just cleaned up", "Gerade aufgeräumt")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
                 Text(report.summary).font(.system(size: 12)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Button("Ansehen") { model.historyTab = .cleaned; model.screen = .history }.buttonStyle(SideButtonStyle())
+            Button(L("Review", "Ansehen")) { model.historyTab = .cleaned; model.screen = .history }.buttonStyle(SideButtonStyle())
         }
         .padding(16).card()
     }
@@ -242,10 +242,10 @@ extension SessionReport {
     var summary: String {
         let kept = entries.filter { $0.restoredAt == nil }
         let waiting = moved - freed
-        var parts = ["\(kept.count.counted("Objekt", "Objekte")) · \(moved.asSize)"]
-        if freed > 0 { parts.append("\(freed.asSize) frei") }
-        if waiting > 0 { parts.append("\(waiting.asSize) im Papierkorb") }
-        if restored > 0 { parts.append("\(restored) zurückgeholt") }
+        var parts = ["\(kept.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(moved.asSize)"]
+        if freed > 0 { parts.append(L("\(freed.asSize) free", "\(freed.asSize) frei")) }
+        if waiting > 0 { parts.append(L("\(waiting.asSize) in the Trash", "\(waiting.asSize) im Papierkorb")) }
+        if restored > 0 { parts.append(L("\(restored) restored", "\(restored) zurückgeholt")) }
         return parts.joined(separator: " · ")
     }
 }

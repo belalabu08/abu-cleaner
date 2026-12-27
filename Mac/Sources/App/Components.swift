@@ -78,8 +78,8 @@ struct ScanContent<Value: Sendable, Idle: View, Done: View>: View {
         case .idle: idle.place("suche", "ruht").transition(Motion.arrive)
         case .running: Progressing(meter: scan.meter, home: model.places.home, title: progress) { scan.cancel() }.place("suche", "läuft").transition(.opacity)
         case .failed(let reason):
-            Message(symbol: "exclamationmark.triangle", title: "Suche abgebrochen", text: reason) {
-                Button("Erneut suchen", action: restart).buttonStyle(MainButtonStyle())
+            Message(symbol: "exclamationmark.triangle", title: L("Scan cancelled", "Suche abgebrochen"), text: reason) {
+                Button(L("Search again", "Erneut suchen"), action: restart).buttonStyle(MainButtonStyle())
             }
         case .done: if let value = scan.value { VStack(spacing: 0) { done(value) }.place("suche", "ruht").transition(Motion.arrive) } else { idle.place("suche", "ruht") }
         }
@@ -87,7 +87,7 @@ struct ScanContent<Value: Sendable, Idle: View, Done: View>: View {
 }
 
 /// Umschalter zwischen verwandten Ansichten eines Bereichs.
-struct TabPicker<Tab: Hashable & RawRepresentable & CaseIterable>: View where Tab.RawValue == String, Tab.AllCases: RandomAccessCollection {
+struct TabPicker<Tab: Choice>: View {
     @Binding var selection: Tab
     @Namespace private var marker
     var body: some View {
@@ -95,7 +95,7 @@ struct TabPicker<Tab: Hashable & RawRepresentable & CaseIterable>: View where Ta
             ForEach(Tab.allCases, id: \.self) { tab in
                 let isOn = tab == selection
                 Button { Motion.run { selection = tab } } label: {
-                    Text(tab.rawValue).font(.system(size: 13, weight: isOn ? .semibold : .medium)).lineLimit(1).fixedSize()
+                    Text(tab.title).font(.system(size: 13, weight: isOn ? .semibold : .medium)).lineLimit(1).fixedSize()
                         .foregroundStyle(isOn ? Tone.ink : Tone.inkSoft)
                         .padding(.horizontal, 14).padding(.vertical, 5)
                         .background {
@@ -107,7 +107,7 @@ struct TabPicker<Tab: Hashable & RawRepresentable & CaseIterable>: View where Ta
             }
         }
         .padding(3).background(Tone.glass.opacity(0.75), in: .capsule).overlay { Capsule().strokeBorder(Tone.rim) }
-        .accessibilityElement(children: .contain).accessibilityLabel("Ansicht")
+        .accessibilityElement(children: .contain).accessibilityLabel(L("View", "Ansicht"))
     }
 }
 
@@ -156,11 +156,11 @@ struct Progressing: View {
                 if let fraction = now.fraction {
                     ProgressView(value: min(1, max(0, fraction))).frame(width: 280).tint(Tone.accent)
                 }
-                Text(now.phase.isEmpty ? title : now.phase)
+                Text(now.phase?.text ?? title)
                     .font(.display(20)).foregroundStyle(Tone.ink)
-                Text(now.files.counted("Datei", "Dateien"))
+                Text(now.files.counted(L("file", "Datei"), L("files", "Dateien")))
                     .font(.system(size: 13)).monospacedDigit().foregroundStyle(Tone.inkSoft)
-                Button("Abbrechen", action: cancel).buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
+                Button(L("Cancel", "Abbrechen"), action: cancel).buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
             }
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -218,7 +218,7 @@ struct SelectRow<Tags: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Toggle(isOn: $isOn) { Text("\(title) auswählen") }
+            Toggle(isOn: $isOn) { Text(L("Select \(title)", "\(title) auswählen")) }
                 .toggleStyle(.checkbox).labelsHidden().disabled(isLocked)
             Image(nsImage: FileIcon.of(url.path)).resizable().frame(width: 28, height: 28)
                 .accessibilityHidden(true)
@@ -286,8 +286,8 @@ struct GroupHead<Tags: View>: View {
                 Image(systemName: chosen == 0 ? "circle" : chosen == count ? "checkmark.circle.fill" : "minus.circle.fill")
                     .font(.system(size: 19)).foregroundStyle(chosen == 0 ? Tone.inkSoft : Tone.accent).contentTransition(.symbolEffect(.replace)).contentShape(.circle)
             }
-            .buttonStyle(PressStyle()).accessibilityLabel("\(title) auswählen")
-            .accessibilityValue(chosen == 0 ? "nicht ausgewählt" : chosen == count ? "ausgewählt" : "teilweise ausgewählt")
+            .buttonStyle(PressStyle()).accessibilityLabel(L("Select \(title)", "\(title) auswählen"))
+            .accessibilityValue(chosen == 0 ? L("not selected", "nicht ausgewählt") : chosen == count ? L("selected", "ausgewählt") : L("partly selected", "teilweise ausgewählt"))
             Button { Motion.run { isOpen.toggle() } } label: {
                 HStack(spacing: 14) {
                     Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Tone.accent).frame(width: 26)
@@ -299,14 +299,14 @@ struct GroupHead<Tags: View>: View {
                         Text(text).font(.system(size: 12)).foregroundStyle(Tone.inkSoft).help(hint)
                     }
                     Spacer(minLength: 12)
-                    Text(count.counted("Objekt", "Objekte")).font(.system(size: 12)).monospacedDigit().foregroundStyle(Tone.inkSoft).fixedSize()
+                    Text(count.counted(L("item", "Objekt"), L("items", "Objekte"))).font(.system(size: 12)).monospacedDigit().foregroundStyle(Tone.inkSoft).fixedSize()
                     Text(bytes.asSize).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(Tone.ink).lineLimit(1).frame(width: 78, alignment: .trailing)
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Tone.inkSoft).rotationEffect(.degrees(isOpen ? 90 : 0))
                 }
                 .multilineTextAlignment(.leading).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityLabel("\(title), \(count.counted("Objekt", "Objekte")), \(bytes.asSize), Einzelheiten")
-            .accessibilityValue(isOpen ? "aufgeklappt" : "zugeklappt")
+            .buttonStyle(.plain).accessibilityLabel(L("\(title), \(count.counted(L("item", "Objekt"), L("items", "Objekte"))), \(bytes.asSize), details", "\(title), \(count.counted(L("item", "Objekt"), L("items", "Objekte"))), \(bytes.asSize), Einzelheiten"))
+            .accessibilityValue(isOpen ? L("expanded", "aufgeklappt") : L("collapsed", "zugeklappt"))
             if let about { AboutButton(title: title, about: about) }
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
@@ -327,16 +327,16 @@ struct ActionBar<Extra: View>: View {
     let count: Int
     let bytes: Int64
     var note: String?
-    var button = "Entfernen …"
+    var button = L("Remove…", "Entfernen …")
     let action: () -> Void
     @ViewBuilder var extra: Extra
     var body: some View {
         HStack(spacing: 16) {
             if count == 0 {
-                Text("Nichts ausgewählt").foregroundStyle(Tone.inkSoft)
+                Text(L("Nothing selected", "Nichts ausgewählt")).foregroundStyle(Tone.inkSoft)
             } else {
                 Text(bytes.asSize).font(.display(16)).monospacedDigit().foregroundStyle(Tone.ink).contentTransition(.numericText(value: Double(bytes)))
-                Text("\(count.formatted(.number.locale(german))) ausgewählt").foregroundStyle(Tone.inkSoft)
+                Text(L("\(count.formatted(.number.locale(Language.current.locale))) selected", "\(count.formatted(.number.locale(Language.current.locale))) ausgewählt")).foregroundStyle(Tone.inkSoft)
                 if let note { Text(note).font(.system(size: 12)).foregroundStyle(Tone.inkSoft) }
             }
             Spacer()
@@ -349,7 +349,7 @@ struct ActionBar<Extra: View>: View {
 }
 
 extension ActionBar where Extra == EmptyView {
-    init(count: Int, bytes: Int64, note: String? = nil, button: String = "Entfernen …", action: @escaping () -> Void) {
+    init(count: Int, bytes: Int64, note: String? = nil, button: String = L("Remove…", "Entfernen …"), action: @escaping () -> Void) {
         self.init(count: count, bytes: bytes, note: note, button: button, action: action) { EmptyView() }
     }
 }

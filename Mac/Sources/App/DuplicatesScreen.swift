@@ -5,26 +5,26 @@ struct DuplicatesScreen: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            ScreenHeader(title: "Doppeltes", text: model.duplicateTab == .exact
-                ? "Eine Fassung bleibt immer"
-                : "Du entscheidest Bild für Bild") {
+            ScreenHeader(title: L("Duplicates", "Doppeltes"), text: model.duplicateTab == .exact
+                ? L("One copy always stays", "Eine Fassung bleibt immer")
+                : L("You decide photo by photo", "Du entscheidest Bild für Bild")) {
                 switch model.duplicateTab {
                 case .exact:
                     if model.duplicates.state == .done, model.duplicates.value?.groups.isEmpty == false {
                         DuplicateControls()
-                        Button("Neu suchen") { model.scanDuplicates() }.buttonStyle(SideButtonStyle())
+                        Button(L("Scan again", "Neu suchen")) { model.scanDuplicates() }.buttonStyle(SideButtonStyle())
                     }
                 case .photos:
                     if model.photos.state == .done, model.photos.value?.groups.isEmpty == false {
                         FolderMenu(folder: model.duplicateFolder) { model.duplicateFolder = $0 }
-                        Button("Neu suchen") { model.scanPhotos() }.buttonStyle(SideButtonStyle())
+                        Button(L("Scan again", "Neu suchen")) { model.scanPhotos() }.buttonStyle(SideButtonStyle())
                     }
                 }
             }
             SubBar { TabPicker(selection: $model.duplicateTab) } trailing: {
                 switch model.duplicateTab {
-                case .exact: if model.duplicates.state == .done, let groups = model.duplicates.value?.groups, !groups.isEmpty { Text(groups.count.counted("Gruppe", "Gruppen")) }
-                case .photos: if model.photos.state == .done, let found = model.photos.value, !found.groups.isEmpty { Text("\(found.groups.count.counted("Gruppe", "Gruppen")) aus \(found.examined.counted("Bild", "Bildern"))") }
+                case .exact: if model.duplicates.state == .done, let groups = model.duplicates.value?.groups, !groups.isEmpty { Text(groups.count.counted(L("group", "Gruppe"), L("groups", "Gruppen"))) }
+                case .photos: if model.photos.state == .done, let found = model.photos.value, !found.groups.isEmpty { Text(L("\(found.groups.count.counted(L("group", "Gruppe"), L("groups", "Gruppen"))) from \(found.examined.counted(L("image", "Bild"), L("images", "Bildern")))", "\(found.groups.count.counted(L("group", "Gruppe"), L("groups", "Gruppen"))) aus \(found.examined.counted(L("image", "Bild"), L("images", "Bildern")))")) }
                 }
             }
             switch model.duplicateTab {
@@ -41,8 +41,8 @@ private struct DuplicateControls: View {
     var body: some View {
         @Bindable var model = model
         FolderMenu(folder: model.duplicateFolder) { model.duplicateFolder = $0 }
-        ChoiceMenu(title: "Mindestgröße", current: "Ab \(model.duplicateMinimum.asSize)") {
-            Picker("Ab", selection: $model.duplicateMinimum) {
+        ChoiceMenu(title: L("Minimum size", "Mindestgröße"), current: L("\(model.duplicateMinimum.asSize) and up", "Ab \(model.duplicateMinimum.asSize)")) {
+            Picker(L("From", "Ab"), selection: $model.duplicateMinimum) {
                 ForEach([100_000, 1_000_000, 10_000_000, 100_000_000] as [Int64], id: \.self) { Text($0.asSize).tag($0) }
             }
         }
@@ -58,16 +58,16 @@ private struct ExactList: View {
         let groups = result.groups
         let selection = model.duplicateSelection
         VStack(spacing: 0) {
-            ScanContent(scan: model.duplicates, progress: "Dateien erfassen", restart: model.scanDuplicates) {
-                Message(title: "Was gibt es doppelt?") {
+            ScanContent(scan: model.duplicates, progress: L("Listing files", "Dateien erfassen"), restart: model.scanDuplicates) {
+                Message(title: L("What do you have twice?", "Was gibt es doppelt?")) {
                     DuplicateControls()
-                    Button("Suchen") { model.scanDuplicates() }.buttonStyle(MainButtonStyle())
+                    Button(L("Scan", "Suchen")) { model.scanDuplicates() }.buttonStyle(MainButtonStyle())
                 }
             } done: { _ in
                 if groups.isEmpty {
-                    Message(mood: .content, title: "Nichts doppelt ab \(model.duplicateMinimum.asSize)") {
+                    Message(mood: .content, title: L("No duplicates of \(model.duplicateMinimum.asSize) or more", "Nichts doppelt ab \(model.duplicateMinimum.asSize)")) {
                         DuplicateControls()
-                        Button("Neu suchen") { model.scanDuplicates() }.buttonStyle(SideButtonStyle())
+                        Button(L("Scan again", "Neu suchen")) { model.scanDuplicates() }.buttonStyle(SideButtonStyle())
                     }
                 } else {
                 ScrollView {
@@ -80,16 +80,16 @@ private struct ExactList: View {
                 .softEdges()
                 let shared = groups.contains { group in group.clones.contains { selection.contains($0) } }
                 ActionBar(count: selection.count, bytes: groups.reduce(0) { $0 + $1.savings(removing: selection) },
-                          note: shared ? "Klone zählen nicht mit" : nil, action: { review(groups, selection) }) {
-                    if !selection.isEmpty { Button("Keine") { model.duplicateSelection = [] }.buttonStyle(SideButtonStyle()) }
-                    Button("Kopien auswählen") {
+                          note: shared ? L("Clones don’t count", "Klone zählen nicht mit") : nil, action: { review(groups, selection) }) {
+                    if !selection.isEmpty { Button(L("None", "Keine")) { model.duplicateSelection = [] }.buttonStyle(SideButtonStyle()) }
+                    Button(L("Select copies", "Kopien auswählen")) {
                         model.duplicateSelection = Set(groups.flatMap { group in
                             let keeper = group.files.first { $0.url == group.suggestedKeeper } ?? group.files[0]
                             return group.files.map(\.url).filter { $0 != keeper.url }
                         })
                     }
                     .buttonStyle(SideButtonStyle())
-                    .help("Wählt in jeder Gruppe alle Dateien außer dem wahrscheinlichen Original aus")
+                    .help(L("Selects every file in each group except the likely original", "Wählt in jeder Gruppe alle Dateien außer dem wahrscheinlichen Original aus"))
                 }
                 }
             }
@@ -101,16 +101,15 @@ private struct ExactList: View {
             guard let keeper = group.files.first(where: { !selection.contains($0.url) }) else { continue }
             for file in group.files where selection.contains(file.url) {
                 var item = RemovalItem(file: file, risk: .low, twin: keeper.url, isClone: group.clones.contains(file.url))
-                let stays = "Es bleibt: \(keeper.url.shortPath(home: model.places.home))"
-                item.note = [stays, item.note].compactMap { $0 }.joined(separator: ". ")
+                let stays = P("Staying: \(keeper.url.shortPath(home: model.places.home))", "Es bleibt: \(keeper.url.shortPath(home: model.places.home))")
+                item.note = .joined([stays, item.note], by: ". ")
                 items.append(item)
                 files.append(file)
             }
         }
         let clones = groups.contains { !$0.clones.isDisjoint(with: selection) }
-        let hint = [cloudHint(files), clones ? "Manche Kopien teilen sich den Speicher und schaffen kaum Platz." : nil]
-            .compactMap { $0 }.joined(separator: " ")
-        model.review(RemovalPlan(title: "Diese Kopien entfernen?", items: items, hint: hint.isEmpty ? nil : hint))
+        let hint = Phrase.joined([cloudHint(files), clones ? P("Some copies share storage, so removing them frees up very little.", "Manche Kopien teilen sich den Speicher und schaffen kaum Platz.") : nil])
+        model.review(RemovalPlan(title: P("Remove these copies?", "Diese Kopien entfernen?"), items: items, hint: hint))
     }
 
     private func card(_ group: DuplicateGroup) -> some View {
@@ -131,8 +130,8 @@ private struct ExactList: View {
                           bytes: file.bytes,
                           isOn: .member(file.url, of: $model.duplicateSelection), isLocked: last,
                           about: last ? nil : { .file(file.url, isInCloud: file.isInCloud, twin: (free.first { $0 != file } ?? file).url.shortPath(home: model.places.home), isClone: group.clones.contains(file.url)) }) {
-                    if last { Tag(text: "Bleibt", tint: Tone.accent) }
-                    if group.clones.contains(file.url) { Tag(text: "Teilt Speicher").help("Diese Datei belegt keinen eigenen Platz (APFS-Klon)") }
+                    if last { Tag(text: L("Stays", "Bleibt"), tint: Tone.accent) }
+                    if group.clones.contains(file.url) { Tag(text: L("Shares storage", "Teilt Speicher")).help(L("This file takes up no space of its own (APFS clone)", "Diese Datei belegt keinen eigenen Platz (APFS-Klon)")) }
                     if file.isInCloud { Tag(text: "iCloud") }
                 }
             }
@@ -148,17 +147,17 @@ private struct PhotoList: View {
     var body: some View {
         @Bindable var model = model
         let result = model.photos.value ?? PhotoResult()
-        ScanContent(scan: model.photos, progress: "Fotos erfassen", restart: model.scanPhotos) {
-            Message(title: "Welche Fotos ähneln sich?", text: "Ohne Fotos-App: Sie hat links einen eigenen Bereich „Duplikate“.") {
+        ScanContent(scan: model.photos, progress: L("Listing photos", "Fotos erfassen"), restart: model.scanPhotos) {
+            Message(title: L("Which photos look alike?", "Welche Fotos ähneln sich?"), text: L("Doesn’t cover the Photos app. It has its own “Duplicates” section in the sidebar.", "Ohne Fotos-App: Sie hat links einen eigenen Bereich „Duplikate“.")) {
                 FolderMenu(folder: model.duplicateFolder) { model.duplicateFolder = $0 }
-                Button("Vergleichen") { model.scanPhotos() }.buttonStyle(MainButtonStyle())
+                Button(L("Compare", "Vergleichen")) { model.scanPhotos() }.buttonStyle(MainButtonStyle())
             }
         } done: { _ in
             if result.groups.isEmpty {
-                Message(mood: .content, title: "Keine ähnlichen Fotos",
-                        text: "\(result.examined.counted("Bild", "Bilder")) angesehen") {
+                Message(mood: .content, title: L("No similar photos", "Keine ähnlichen Fotos"),
+                        text: L("Looked at \(result.examined.counted(L("image", "Bild"), L("images", "Bilder")))", "\(result.examined.counted(L("image", "Bild"), L("images", "Bilder"))) angesehen")) {
                     FolderMenu(folder: model.duplicateFolder) { model.duplicateFolder = $0 }
-                    Button("Neu suchen") { model.scanPhotos() }.buttonStyle(SideButtonStyle())
+                    Button(L("Scan again", "Neu suchen")) { model.scanPhotos() }.buttonStyle(SideButtonStyle())
                 }
             } else {
                 ScrollView {
@@ -177,19 +176,19 @@ private struct PhotoList: View {
             guard let keeper = group.photos.first(where: { !model.photoSelection.contains($0.url) }) else { continue }
             for photo in group.photos where model.photoSelection.contains(photo.url) {
                 var item = RemovalItem(file: photo.file, risk: .high, companion: keeper.url)
-                item.note = ["Es bleibt: \(keeper.url.shortPath(home: model.places.home))", item.note].compactMap { $0 }.joined(separator: ". ")
+                item.note = .joined([P("Staying: \(keeper.url.shortPath(home: model.places.home))", "Es bleibt: \(keeper.url.shortPath(home: model.places.home))"), item.note], by: ". ")
                 items.append(item)
             }
         }
-        model.review(RemovalPlan(title: "Diese Fotos entfernen?", items: items,
-                                 hint: "Ähnlich, aber nicht gleich. Sieh sie dir vorher an."))
+        model.review(RemovalPlan(title: P("Remove these photos?", "Diese Fotos entfernen?"), items: items,
+                                 hint: P("Similar, but not identical. Take a look at them first.", "Ähnlich, aber nicht gleich. Sieh sie dir vorher an.")))
     }
 
     private func group(_ group: PhotoGroup) -> some View {
         @Bindable var model = model
         let free = group.photos.filter { !model.photoSelection.contains($0.url) }
         return VStack(alignment: .leading, spacing: 12) {
-            Text("\(group.photos.count) ähnliche Bilder").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
+            Text(L("\(group.photos.count) similar images", "\(group.photos.count) ähnliche Bilder")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(group.photos) { photo in
@@ -228,19 +227,19 @@ private struct PhotoCard: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(isOn ? Tone.alert : Tone.line, lineWidth: isOn ? 2 : 1))
                 .opacity(isOn ? 0.6 : 1).scaleEffect(isOn && !Motion.isReduced ? 0.96 : 1).animation(Motion.quick, value: isOn)
             }
-            .buttonStyle(.plain).help("Groß ansehen").accessibilityLabel("Vorschau von \(photo.url.lastPathComponent)")
+            .buttonStyle(.plain).help(L("View larger", "Groß ansehen")).accessibilityLabel(L("Preview \(photo.url.lastPathComponent)", "Vorschau von \(photo.url.lastPathComponent)"))
             HStack(spacing: 8) {
                 Toggle(isOn: $isOn) { Text(photo.url.lastPathComponent).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle) }
                     .toggleStyle(.checkbox).disabled(isLast)
                 Spacer(minLength: 0)
                 if let other { AboutButton(title: photo.url.lastPathComponent, url: photo.url) { .file(photo.url, isInCloud: photo.file.isInCloud, companion: other) } }
                 Button { model.reveal(photo.url) } label: { Image(systemName: "folder") }.buttonStyle(.borderless).foregroundStyle(Tone.inkSoft)
-                    .help("Im Finder zeigen").accessibilityLabel("\(photo.url.lastPathComponent) im Finder zeigen")
+                    .help(L("Show in Finder", "Im Finder zeigen")).accessibilityLabel(L("Show \(photo.url.lastPathComponent) in Finder", "\(photo.url.lastPathComponent) im Finder zeigen"))
             }
-            Text("\(photo.width) × \(photo.height), \(photo.file.bytes.asSize)").font(.system(size: 11)).monospacedDigit().foregroundStyle(Tone.inkSoft).help("Geändert am \(photo.file.modified.asDay)")
+            Text("\(photo.width) × \(photo.height), \(photo.file.bytes.asSize)").font(.system(size: 11)).monospacedDigit().foregroundStyle(Tone.inkSoft).help(L("Modified \(photo.file.modified.asDay)", "Geändert am \(photo.file.modified.asDay)"))
             HStack(spacing: 6) {
-                if isBest { Tag(text: "Größte Auflösung", tint: Tone.accent) }
-                if isLast { Tag(text: "Bleibt", tint: Tone.accent) }
+                if isBest { Tag(text: L("Highest resolution", "Größte Auflösung"), tint: Tone.accent) }
+                if isLast { Tag(text: L("Stays", "Bleibt"), tint: Tone.accent) }
                 if photo.file.isInCloud { Tag(text: "iCloud") }
             }
         }

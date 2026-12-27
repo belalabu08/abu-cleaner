@@ -6,12 +6,12 @@ enum StorageCategory: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .apps: "Programme"
-        case .documents: "Dokumente & Schreibtisch"
+        case .apps: L("Apps", "Programme")
+        case .documents: L("Documents & Desktop", "Dokumente & Schreibtisch")
         case .downloads: "Downloads"
-        case .pictures: "Bilder"
-        case .media: "Musik & Filme"
-        case .appData: "App-Daten"
+        case .pictures: L("Pictures", "Bilder")
+        case .media: L("Music & movies", "Musik & Filme")
+        case .appData: L("App data", "App-Daten")
         }
     }
 

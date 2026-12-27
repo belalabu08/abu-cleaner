@@ -27,7 +27,7 @@ struct DuplicateScanner: Sendable {
     static let skippedFolders: Set<String> = ["node_modules", "Pods", "DerivedData", "venv", "site-packages"]
 
     func scan(root: URL, minimumBytes: Int64, meter: ScanMeter) throws -> DuplicateResult {
-        meter.update { $0.phase = "Dateien erfassen" }
+        meter.update { $0.phase = P("Listing files", "Dateien erfassen") }
         var bySize: [Int64: [(URL, stat)]] = [:]
         var seen = Set<String>()
         var unreadable = try PersonalFileFinder(places: places)
@@ -40,7 +40,7 @@ struct DuplicateScanner: Sendable {
         let candidates = bySize.filter { $0.value.count > 1 }.sorted { $0.key > $1.key }
         let total = candidates.reduce(Int64(0)) { $0 + $1.key * Int64($1.value.count) }
         var done: Int64 = 0
-        meter.update { $0.phase = "Inhalte vergleichen"; $0.fraction = 0 }
+        meter.update { $0.phase = P("Comparing contents", "Inhalte vergleichen"); $0.fraction = 0 }
 
         var groups: [DuplicateGroup] = []
         for (size, files) in candidates {

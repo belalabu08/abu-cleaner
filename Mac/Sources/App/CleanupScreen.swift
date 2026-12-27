@@ -9,14 +9,14 @@ struct CleanupScreen: View {
         @Bindable var model = model
         let items = model.visibleCleanup
         let selected = items.filter { model.cleanupSelection.contains($0.url) }
-            ScanContent(scan: model.cleanup, progress: "Zwischendateien ansehen", restart: model.scanCleanup) {
-                Message(title: "Was kann weg?") {
-                    Button("Suchen") { model.scanCleanup() }.buttonStyle(MainButtonStyle())
+            ScanContent(scan: model.cleanup, progress: L("Look at temporary files", "Zwischendateien ansehen"), restart: model.scanCleanup) {
+                Message(title: L("What can go?", "Was kann weg?")) {
+                    Button(L("Scan", "Suchen")) { model.scanCleanup() }.buttonStyle(MainButtonStyle())
                 }
             } done: { _ in
                 if items.isEmpty {
-                    Message(mood: .content, title: "Alles sauber") {
-                        Button("Neu suchen") { model.scanCleanup() }.buttonStyle(SideButtonStyle())
+                    Message(mood: .content, title: L("All clean", "Alles sauber")) {
+                        Button(L("Scan again", "Neu suchen")) { model.scanCleanup() }.buttonStyle(SideButtonStyle())
                     }
                 } else {
                 ScrollView {
@@ -32,14 +32,14 @@ struct CleanupScreen: View {
                 .softEdges()
                 ActionBar(count: selected.count, bytes: selected.reduce(0) { $0 + $1.bytes }) {
                     model.review(RemovalPlan(
-                        title: "Diese Dateien aufräumen?",
+                        title: P("Clean up these files?", "Diese Dateien aufräumen?"),
                         items: selected.map { item in
                             RemovalItem(url: item.url, title: item.kind.label(for: item.title), bytes: item.bytes, scope: .cleanup, stamp: item.stamp,
-                                        note: item.inUseBy.map { "\($0) läuft gerade. Besser vorher beenden." }, risk: item.risk, about: item.about)
+                                        note: item.inUseBy.map { P("\($0) is running. Better quit it first.", "\($0) läuft gerade. Besser vorher beenden.") }, risk: item.risk, about: item.about)
                         }))
                 } extra: {
                     if items.contains(where: { $0.risk == .low }) {
-                        Button("Unbedenkliche auswählen") { model.cleanupSelection.formUnion(items.filter { $0.risk == .low }.map(\.url)) }.buttonStyle(SideButtonStyle())
+                        Button(L("Select the safe ones", "Unbedenkliche auswählen")) { model.cleanupSelection.formUnion(items.filter { $0.risk == .low }.map(\.url)) }.buttonStyle(SideButtonStyle())
                     }
                 }
                 }
@@ -58,8 +58,8 @@ struct CleanupScreen: View {
                 LazyVStack(spacing: 0) {
                     ForEach(items) { item in
                         RowDivider()
-                        SelectRow(url: item.url, title: item.title, bytes: item.bytes, isOn: .member(item.url, of: $model.cleanupSelection), about: { item.about }) {
-                            if let user = item.inUseBy { Tag(text: "\(user) läuft", tint: Tone.alert) }
+                        SelectRow(url: item.url, title: item.title.text, bytes: item.bytes, isOn: .member(item.url, of: $model.cleanupSelection), about: { item.about }) {
+                            if let user = item.inUseBy { Tag(text: L("\(user) is running", "\(user) läuft"), tint: Tone.alert) }
                             RiskBadge(risk: item.risk).frame(width: 98, alignment: .leading)
                         }
                     }

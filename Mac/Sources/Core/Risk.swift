@@ -8,17 +8,17 @@ enum Risk: Int, Comparable, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .low: "Unbedenklich"
-        case .medium: "Kurz prüfen"
-        case .high: "Genau prüfen"
+        case .low: L("Safe", "Unbedenklich")
+        case .medium: L("Quick check", "Kurz prüfen")
+        case .high: L("Check carefully", "Genau prüfen")
         }
     }
 
     var explanation: String {
         switch self {
-        case .low: "Entsteht neu oder ist doppelt."
-        case .medium: "Meist neu ladbar. Noch gebraucht?"
-        case .high: "Kann Persönliches enthalten."
+        case .low: L("Gets recreated, or is a duplicate.", "Entsteht neu oder ist doppelt.")
+        case .medium: L("Usually easy to download again. Still need it?", "Meist neu ladbar. Noch gebraucht?")
+        case .high: L("May contain personal files.", "Kann Persönliches enthalten.")
         }
     }
 

@@ -7,25 +7,25 @@ public static class CleanupKinds
 {
     public static string Title(this CleanupKind kind) => kind switch
     {
-        CleanupKind.Caches => "Zwischenspeicher", CleanupKind.Logs => "Protokolle", CleanupKind.Temporary => "Temporäre Dateien",
-        CleanupKind.Installers => "Installationsdateien", CleanupKind.Partials => "Abgebrochene Downloads", _ => "Entwicklerdaten",
+        CleanupKind.Caches => L("Caches", "Zwischenspeicher"), CleanupKind.Logs => L("Logs", "Protokolle"), CleanupKind.Temporary => L("Temporary files", "Temporäre Dateien"),
+        CleanupKind.Installers => L("Installers", "Installationsdateien"), CleanupKind.Partials => L("Unfinished downloads", "Abgebrochene Downloads"), _ => L("Developer files", "Entwicklerdaten"),
     };
     public static string Text(this CleanupKind kind) => kind switch
     {
-        CleanupKind.Caches => "Legen Programme selbst neu an", CleanupKind.Logs => "Alte Aufzeichnungen", CleanupKind.Temporary => "Seit einer Woche unberührt",
-        CleanupKind.Installers => "In „Downloads“, älter als zwei Wochen", CleanupKind.Partials => "Seit einer Woche unfertig", _ => "Werden neu geladen, das kann dauern",
+        CleanupKind.Caches => L("Apps recreate these themselves", "Legen Programme selbst neu an"), CleanupKind.Logs => L("Old records", "Alte Aufzeichnungen"), CleanupKind.Temporary => L("Untouched for a week", "Seit einer Woche unberührt"),
+        CleanupKind.Installers => L("In “Downloads”, older than two weeks", "In „Downloads“, älter als zwei Wochen"), CleanupKind.Partials => L("Unfinished for a week", "Seit einer Woche unfertig"), _ => L("Will be downloaded again, which can take a while", "Werden neu geladen, das kann dauern"),
     };
     /// <summary>Eindeutiger Name für Bestätigung und Verlauf.</summary>
-    public static string Label(this CleanupKind kind, string title) => kind switch
+    public static Phrase Label(this CleanupKind kind, Phrase title) => kind switch
     {
-        CleanupKind.Caches => $"{title}: Zwischenspeicher", CleanupKind.Logs => $"{title}: Protokolle", CleanupKind.Temporary => $"{title}: temporär",
-        CleanupKind.Developer => $"{title}: Entwicklerdaten", _ => title,
+        CleanupKind.Caches => P($"{title.English}: cache", $"{title.German}: Zwischenspeicher"), CleanupKind.Logs => P($"{title.English}: logs", $"{title.German}: Protokolle"), CleanupKind.Temporary => P($"{title.English}: temporary", $"{title.German}: temporär"),
+        CleanupKind.Developer => P($"{title.English}: developer files", $"{title.German}: Entwicklerdaten"), _ => title,
     };
 }
 
 /// <param name="Recommended">Unbedenklich genug für „Empfohlene auswählen“.</param>
 /// <param name="InUseBy">Name des laufenden Programms, das diese Daten vermutlich gerade benutzt.</param>
-public sealed record CleanupItem(string Path, CleanupKind Kind, string Title, string RuleId, long Bytes, bool Recommended, string? InUseBy, FileStamp Stamp)
+public sealed record CleanupItem(string Path, CleanupKind Kind, Phrase Title, string RuleId, long Bytes, bool Recommended, string? InUseBy, FileStamp Stamp)
 {
     public Risk Risk => InUseBy is not null ? Risk.Medium : Kind switch
     {
@@ -147,7 +147,7 @@ public sealed class CleanupScanner(Places places)
         }
     }
 
-    private void Add(List<CleanupItem> items, string path, CleanupKind kind, string title, string id, bool recommended, string? user, ScanMeter meter, CancellationToken cancel)
+    private void Add(List<CleanupItem> items, string path, CleanupKind kind, Phrase title, string id, bool recommended, string? user, ScanMeter meter, CancellationToken cancel)
     {
         // Was die Sicherheitsprüfung ablehnen würde, wird gar nicht erst angeboten.
         if (FileStamp.Of(path) is not { } stamp || !policy.Allows(path, RemovalScope.Cleanup)) return;

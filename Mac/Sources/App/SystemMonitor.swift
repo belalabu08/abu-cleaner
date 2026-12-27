@@ -88,22 +88,22 @@ final class SystemMonitor {
 }
 
 extension Double {
-    var asPercent: String { "\(Int((self * 100).rounded())) %" }
+    var asPercent: String { L("\(Int((self * 100).rounded()))%", "\(Int((self * 100).rounded())) %") }
     /// Übertragungsrate, unter 1 kB/s als Ruhe.
     var asRate: String {
         switch self {
         case ..<1000: "0 kB/s"
         case ..<999_500: "\(Int((self / 1000).rounded())) kB/s"
-        default: "\((self / 1_000_000).formatted(.number.precision(.fractionLength(self < 99_500_000 ? 1 : 0)).locale(german))) MB/s"
+        default: "\((self / 1_000_000).formatted(.number.precision(.fractionLength(self < 99_500_000 ? 1 : 0)).locale(Language.current.locale))) MB/s"
         }
     }
 }
 extension Int64 {
     var asShortSize: String {
-        self >= 1_000_000_000_000 ? "\((Double(self) / 1e12).formatted(.number.precision(.fractionLength(1)).locale(german))) TB" : self >= 1_000_000_000 ? "\(self / 1_000_000_000) GB" : "\(self / 1_000_000) MB"
+        self >= 1_000_000_000_000 ? "\((Double(self) / 1e12).formatted(.number.precision(.fractionLength(1)).locale(Language.current.locale))) TB" : self >= 1_000_000_000 ? "\(self / 1_000_000_000) GB" : "\(self / 1_000_000) MB"
     }    /// Arbeitsspeicher zählt wie in „Über diesen Mac“ in 1024er-Schritten.
     var asMemory: String {
         let value = Double(self) / 1_073_741_824
-        return value < 1 ? "\(Int((value * 1024).rounded())) MB" : "\(value.formatted(.number.precision(.fractionLength(value == value.rounded() ? 0 : 1)).locale(german))) GB"
+        return value < 1 ? "\(Int((value * 1024).rounded())) MB" : "\(value.formatted(.number.precision(.fractionLength(value == value.rounded() ? 0 : 1)).locale(Language.current.locale))) GB"
     }
 }

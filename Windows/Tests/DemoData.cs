@@ -34,7 +34,7 @@ static class DemoData
         {
             var folder = Path.Combine(programs, name);
             Fill(bytes, Path.Combine(folder, name + ".exe"));
-            Fill(60_000, Path.Combine(folder, "bibliothek.dll"));
+            Fill(60_000, Path.Combine(folder, "library.dll"));
             Fill(40_000, Path.Combine(folder, "unins000.exe"));
             var place = AppScanner.Lists[forAll ? 1 : 0].Sub(key);
             void Set(string value, string text) => registry.Set(place, value, new RegistryData(Text: text));
@@ -49,43 +49,43 @@ static class DemoData
             Directory.CreateDirectory(places.StartMenu);
             ShortcutTarget.Write(Path.Combine(places.StartMenu, name + ".lnk"), Path.Combine(folder, name + ".exe"));
         }
-        Program("Wellenfunk", "Wellenfunk", "Beispiel Audio", 24_000_000, 3);
-        Program("Skizzenbuch", "Skizzenbuch_is1", "Beispiel Studio", 41_000_000, 240);
-        Program("Kleine Buchhaltung", "Buchhaltung", "Beispiel Büro", 12_000_000, 30, true);
+        Program("Ripple Radio", "RippleRadio", "Example Audio", 24_000_000, 3);
+        Program("Doodle Desk", "DoodleDesk_is1", "Example Studio", 41_000_000, 240);
+        Program("Tiny Ledger", "TinyLedger", "Example Office", 12_000_000, 30, true);
 
-        Fill(18_000_000, Path.Combine(roaming, "Wellenfunk", "Cache", "strom.db")); File.WriteAllText(Path.Combine(roaming, "Wellenfunk", "Local State"), "{}");
-        Fill(9_500_000, Path.Combine(local, "Google", "Chrome", "User Data", "Default", "Cache", "seiten.db"));
-        Fill(6_200_000, Path.Combine(local, "Mozilla", "Firefox", "Profiles", "demo.default", "cache2", "seiten.db"));
-        Fill(5_000_000, Path.Combine(local, "Microsoft", "Beispiel", "geschuetzt.db"));
-        Fill(2_400_000, Path.Combine(roaming, "Skizzenbuch", "logs", "verlauf.log"));
-        Fill(14_000_000, Path.Combine(local, "npm-cache", "_cacache", "inhalt"));
-        Fill(31_000_000, Path.Combine(places.Downloads, "Skizzenbuch-Setup.exe"), 60);
-        Fill(7_000_000, Path.Combine(places.Downloads, "Urlaubsvideo.mp4.crdownload"), 30);
-        Fill(420_000, Path.Combine(roaming, "Skizzenbuch", "zeichnungen.db"));
-        Fill(3_000, Path.Combine(local, "Skizzenbuch", "einstellungen.json"));
+        Fill(18_000_000, Path.Combine(roaming, "Ripple Radio", "Cache", "stream.db")); File.WriteAllText(Path.Combine(roaming, "Ripple Radio", "Local State"), "{}");
+        Fill(9_500_000, Path.Combine(local, "Google", "Chrome", "User Data", "Default", "Cache", "pages.db"));
+        Fill(6_200_000, Path.Combine(local, "Mozilla", "Firefox", "Profiles", "demo.default", "cache2", "pages.db"));
+        Fill(5_000_000, Path.Combine(local, "Microsoft", "Example", "protected.db"));
+        Fill(2_400_000, Path.Combine(roaming, "Doodle Desk", "logs", "history.log"));
+        Fill(14_000_000, Path.Combine(local, "npm-cache", "_cacache", "content"));
+        Fill(31_000_000, Path.Combine(places.Downloads, "DoodleDesk-Setup.exe"), 60);
+        Fill(7_000_000, Path.Combine(places.Downloads, "Holiday video.mp4.crdownload"), 30);
+        Fill(420_000, Path.Combine(roaming, "Doodle Desk", "drawings.db"));
+        Fill(3_000, Path.Combine(local, "Doodle Desk", "settings.json"));
 
-        Fill(125_000_000, Path.Combine(places.Videos, "Sommerfest 2023.mov"), 700);
-        Fill(62_000_000, Path.Combine(places.Documents, "Archiv alter Rechner.zip"), 1200);
-        var contract = Path.Combine(places.Documents, "Verträge", "Mietvertrag.pdf");
+        Fill(125_000_000, Path.Combine(places.Videos, "Summer party 2023.mov"), 700);
+        Fill(62_000_000, Path.Combine(places.Documents, "Old computer backup.zip"), 1200);
+        var contract = Path.Combine(places.Documents, "Contracts", "Lease.pdf");
         Fill(3_100_000, contract, 300);
-        Copy(contract, Path.Combine(places.Downloads, "Mietvertrag (1).pdf"));
-        Copy(contract, Path.Combine(places.Desktop, "Mietvertrag - Kopie.pdf"));
+        Copy(contract, Path.Combine(places.Downloads, "Lease (1).pdf"));
+        Copy(contract, Path.Combine(places.Desktop, "Lease - Copy.pdf"));
         void Photo(string name, byte[] data, int age) { var path = Path.Combine(places.Pictures, "2025", name); Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllBytes(path, data); File.SetLastWriteTime(path, DateTime.Now.AddDays(-age)); }
-        Photo("Bergsee.jpg", Scenes.Picture(11, 4800, 3200), 200);
-        Photo("Bergsee klein.jpg", Scenes.Picture(11, quality: 70), 190);
-        Photo("Bergsee 2.jpg", Scenes.Picture(11, 4200, 2800, 0.05f, 6), 200);
-        for (ulong seed = 20; seed < 26; seed++) Photo($"Muster {seed}.jpg", Scenes.Picture(seed), 90);
-        Copy(Path.Combine(places.Pictures, "2025", "Bergsee.jpg"), Path.Combine(places.Pictures, "Bergsee.jpg"));
-        Fill(9_000_000, Path.Combine(places.Music, "Probe", "Aufnahme.wav"));
+        Photo("Mountain lake.jpg", Scenes.Picture(11, 4800, 3200), 200);
+        Photo("Mountain lake small.jpg", Scenes.Picture(11, quality: 70), 190);
+        Photo("Mountain lake 2.jpg", Scenes.Picture(11, 4200, 2800, 0.05f, 6), 200);
+        for (ulong seed = 20; seed < 26; seed++) Photo($"Pattern {seed}.jpg", Scenes.Picture(seed), 90);
+        Copy(Path.Combine(places.Pictures, "2025", "Mountain lake.jpg"), Path.Combine(places.Pictures, "Mountain lake.jpg"));
+        Fill(9_000_000, Path.Combine(places.Music, "Rehearsal", "Recording.wav"));
 
-        var rest = Path.Combine(places.Temporary, "entpackt-83121");
+        var rest = Path.Combine(places.Temporary, "unpacked-83121");
         Fill(3_400_000, Path.Combine(rest, "rest.bin"), 20); Directory.SetLastWriteTime(rest, DateTime.Now.AddDays(-20));
         var trasher = new FolderTrasher(places.DemoBin!);
-        foreach (var (name, bytes) in new[] { ("Alter Entwurf.pptx", 22_000_000L), ("Notizen 2019.pdf", 1_500_000L) }) { var path = Path.Combine(places.Documents, name); Fill(bytes, path); trasher.Trash(path); }
+        foreach (var (name, bytes) in new[] { ("Old draft.pptx", 22_000_000L), ("Notes 2019.pdf", 1_500_000L) }) { var path = Path.Combine(places.Documents, name); Fill(bytes, path); trasher.Trash(path); }
 
         var run = new RegistryPlace(Hive.User, StartupScanner.Run);
-        registry.Set(run, "Altdienst", new RegistryData(Text: $"\"{Path.Combine(programs, "Gibt-es-nicht", "dienst.exe")}\" --start"));
-        registry.Set(run, "Wellenfunk Updater", new RegistryData(Text: $"\"{Path.Combine(programs, "Wellenfunk", "Wellenfunk.exe")}\" --update"));
+        registry.Set(run, "Old Service", new RegistryData(Text: $"\"{Path.Combine(programs, "Not-there", "service.exe")}\" --start"));
+        registry.Set(run, "Ripple Radio Updater", new RegistryData(Text: $"\"{Path.Combine(programs, "Ripple Radio", "Ripple Radio.exe")}\" --update"));
 
         // Erfundener Speicherverlauf der letzten Wochen
         long[] free = [410, 402, 398, 371, 380, 352, 349, 330, 318, 322, 296, 301];

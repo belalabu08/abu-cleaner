@@ -2,186 +2,208 @@
 
 # Abu Cleaner
 
-**Findet, was auf deinem Computer unnötig Platz braucht, und räumt es auf. Erst nach deinem Okay.**
+**English** · [Deutsch](README.de.md)
 
-Für Mac und für Windows. Kostenlos, ohne Werbung, ohne Konto.
+**Finds what’s taking up space on your computer for no good reason, and cleans it up. Only after you say OK.**
 
-### [⬇ Für Windows laden](https://github.com/belalabu08/abu-cleaner/releases/latest/download/Abu-Cleaner-Windows.exe) &nbsp;·&nbsp; [⬇ Für Mac laden](https://github.com/belalabu08/abu-cleaner/releases/latest/download/Abu-Cleaner-Mac.pkg)
+For Mac and Windows. Free, no ads, no account.
 
-<img src="Bilder/mac-uebersicht.png" width="820" alt="Übersicht: freier Platz und Vorschläge zum Aufräumen">
+### [⬇ Download for Windows](https://github.com/belalabu08/abu-cleaner/releases/latest/download/Abu-Cleaner-Windows.exe) &nbsp;·&nbsp; [⬇ Download for Mac](https://github.com/belalabu08/abu-cleaner/releases/latest/download/Abu-Cleaner-Mac.pkg)
+
+<img src="Bilder/mac-uebersicht.png" width="820" alt="Overview: free space and suggestions for what to clean up">
 
 </div>
 
-**Schnell zu:** [Was es macht](#was-es-macht) · [Voraussetzungen](#voraussetzungen) · [Windows installieren](#windows-installieren-und-starten) · [Mac installieren](#mac-installieren-und-starten) · [Netzwerktest](#netzwerktest) · [Häufige Probleme](#häufige-probleme)
+**Jump to:** [What it does](#what-it-does) · [Requirements](#requirements) · [Install on Windows](#windows-install-and-open) · [Install on Mac](#mac-install-and-open) · [Network test](#network-test) · [Troubleshooting](#troubleshooting) · [Roadmap](ROADMAP.md)
 
-## Was es macht
+## What it does
 
 | | |
 |---|---|
-| **Bereinigen** | Findet Zwischenspeicher, alte Protokolle und abgebrochene Downloads. „Schnell“ oder „Gründlich“. |
-| **Speicher** | Zeigt, welche Ordner und Dateien am meisten Platz brauchen. |
-| **Doppeltes** | Findet gleiche Dateien und ähnliche Fotos. Ein Exemplar bleibt immer. |
-| **Programme** | Entfernt Programme und zeigt, was beim Start mitläuft. |
-| **Wartung** | Papierkorb leeren und kleine Handgriffe, wenn etwas hakt. |
-| **Symbol oben oder neben der Uhr** | RAM, Prozessor, freier Platz und der [Netzwerktest](#netzwerktest). |
+| **Clean Up** | Finds caches, old logs and unfinished downloads. Quick or deep. |
+| **Storage** | Shows which folders and files take up the most space. |
+| **Duplicates** | Finds identical files and similar photos. One copy always stays. |
+| **Apps** | Removes apps and shows what starts up with your computer. |
+| **Maintenance** | Empties the Trash and offers small fixes when something is stuck. |
+| **Icon in the menu bar or next to the clock** | RAM, processor, free space and the [network test](#network-test). |
 
-**Keine Sorge um deine Dateien:** Du siehst vor jedem Löschen eine Liste und bestätigst sie selbst. Aufgeräumtes landet im Papierkorb und lässt sich zurückholen. Endgültig weg ist etwas nur, wenn die App vorher deutlich darauf hinweist. Zwei Fälle solltest du kennen: den Papierkorb leeren und, unter Windows, ein Programm deinstallieren.
+**Your files are safe:** before anything is deleted, you see a list and confirm it yourself. Whatever you clean up goes to the Trash, and you can bring it back. Something is only gone for good if the app clearly tells you so first. Two cases to know about: emptying the Trash and, on Windows, uninstalling an app.
 
-Abu Cleaner ist **kein Virenschutz**.
+Abu Cleaner is **not antivirus software**.
 
-## Voraussetzungen
+### Language
+
+The app starts in English. To switch to German, open **Settings** at the bottom left and choose **Deutsch** next to **Language**. The whole app switches right away and remembers your choice.
+
+Questions that Windows or macOS ask appear in your computer’s language.
+
+## Requirements
 
 | | Windows | Mac |
 |---|---|---|
-| **System** | Windows 10 oder 11, 64 Bit | macOS 14 (Sonoma) oder neuer |
-| **Gerät** | PC oder Laptop mit Intel- oder AMD-Prozessor | jeder Mac mit macOS 14, egal ob Apple-Chip oder Intel |
-| **Rechte** | keine Administratorrechte nötig | Mac-Passwort bei der Installation |
+| **System** | Windows 10 or 11, 64-bit | macOS 14 (Sonoma) or later |
+| **Computer** | PC or laptop with an Intel or AMD processor | any Mac that runs macOS 14, Apple silicon or Intel |
+| **Permissions** | no administrator rights needed | your Mac password during installation |
 
-Sonst brauchst du nichts zu installieren.
+You don’t need to install anything else.
 
 > [!NOTE]
-> Dein Computer wird beim ersten Öffnen warnen. Der Grund: Die App ist ein privates Projekt und nicht bei Apple oder Microsoft registriert, das kostet Geld. Die Schritte unten zeigen, wie du sie trotzdem öffnest. Lade sie nur von dieser Seite, dann weißt du, woher sie kommt.
+> Your computer will show a warning the first time. That’s because this is a personal project and isn’t registered with Apple or Microsoft, which costs money. The steps below show how to open it anyway. Only download it from this page, so you know where it comes from.
 
-## Windows: installieren und starten
+## Windows: install and open
 
-1. **[Abu-Cleaner-Windows.exe](https://github.com/belalabu08/abu-cleaner/releases/latest/download/Abu-Cleaner-Windows.exe) laden.** Hält der Browser die Datei zurück: in der Download-Liste auf „…“ und dann auf „Beibehalten“.
-2. **Datei doppelklicken.** Erscheint „Der Computer wurde durch Windows geschützt“: erst auf **Weitere Informationen**, dann auf **Trotzdem ausführen**.
-3. **Dem Installationsprogramm folgen.**
-4. **Starten:** Startmenü öffnen, „Abu Cleaner“ tippen, Eingabetaste.
+1. **Download [Abu-Cleaner-Windows.exe](https://github.com/belalabu08/abu-cleaner/releases/latest/download/Abu-Cleaner-Windows.exe).** If your browser holds the file back, click “…” next to it in the download list, then “Keep”.
+2. **Double-click the file.** If you see “Windows protected your PC”, click **More info**, then **Run anyway**.
+3. **Follow the installer.**
+4. **Open it:** open the Start menu, type “Abu Cleaner” and press Enter.
 
-Das kleine Fenster mit dem Netzwerktest öffnest du über das Symbol **neben der Uhr**. Ist es nicht zu sehen, klick dort auf den kleinen Pfeil **^**.
+To open the small panel with the network test, click the icon **next to the clock**. If you can’t see it, click the small **^** arrow there.
 
-**Wieder entfernen:** Einstellungen > Apps > Abu Cleaner > Deinstallieren.
+**To uninstall:** Settings > Apps > Abu Cleaner > Uninstall.
 
-<img src="Bilder/windows-speicher.png" width="720" alt="Windows: welche Ordner am meisten Platz brauchen">
+<img src="Bilder/windows-speicher.png" width="720" alt="Windows: which folders take up the most space">
 
-## Mac: installieren und starten
+## Mac: install and open
 
-1. **[Abu-Cleaner-Mac.pkg](https://github.com/belalabu08/abu-cleaner/releases/latest/download/Abu-Cleaner-Mac.pkg) laden** und doppelklicken.
-2. **Die Warnung mit „Fertig“ schließen.** Nicht auf „In den Papierkorb legen“ klicken.
-3. **Freigeben:** Apple-Menü  > Systemeinstellungen > **Datenschutz & Sicherheit**. Ganz nach unten scrollen und bei „Abu-Cleaner-Mac.pkg“ auf **Dennoch öffnen** klicken.
-4. **Dem Installationsprogramm folgen** und dein Mac-Passwort eingeben.
-5. **Starten:** im Ordner „Programme“ auf „Abu Cleaner“ doppelklicken. Kommt die Warnung noch einmal, Schritt 3 für die App wiederholen.
+1. **Download [Abu-Cleaner-Mac.pkg](https://github.com/belalabu08/abu-cleaner/releases/latest/download/Abu-Cleaner-Mac.pkg)** and double-click it.
+2. **Close the warning with “Done”.** Don’t click “Move to Trash”.
+3. **Allow it:** Apple menu  > System Settings > **Privacy & Security**. Scroll all the way down and click **Open Anyway** next to “Abu-Cleaner-Mac.pkg”.
+4. **Follow the installer** and enter your Mac password.
+5. **Open it:** double-click “Abu Cleaner” in your Applications folder. If the warning comes up again, repeat step 3 for the app.
 
-Das kleine Fenster mit dem Netzwerktest öffnest du über das Symbol **oben rechts in der Menüleiste**.
+To open the small panel with the network test, click the icon **in the menu bar at the top right**.
 
-**Zugriff erlauben (empfohlen):** Damit die App alle Ordner messen kann, fragt sie nach dem Festplattenvollzugriff.
+**Allow access (recommended):** the app asks for Full Disk Access so that it can measure every folder.
 
-1. In der App links unten auf „Zugriff erlauben“ klicken, dann auf „Öffnen“. Die richtige Seite der Systemeinstellungen erscheint.
-2. Dort „Abu Cleaner“ einschalten. Fehlt es in der Liste, mit **+** aus „Programme“ hinzufügen.
-3. Die App neu starten. Danach steht dort „Zugriff erlaubt“.
+1. In the app, click “Allow access” at the bottom left, then “Open”. This takes you to the right page in System Settings.
+2. Turn on “Abu Cleaner” there. If it isn’t in the list, add it from Applications with **+**.
+3. Restart the app. It then says “Access allowed”.
 
-Es geht auch ohne, dann bleiben Mail, Fotos und der Papierkorb außen vor.
+It works without this too, but Mail, Photos and the Trash are left out.
 
-**Wieder entfernen:** „Abu Cleaner“ aus dem Ordner „Programme“ in den Papierkorb ziehen.
+**To uninstall:** drag “Abu Cleaner” from your Applications folder to the Trash.
 
-<img src="Bilder/mac-speicher.png" width="720" alt="Mac: welche Ordner am meisten Platz brauchen">
+<img src="Bilder/mac-speicher.png" width="720" alt="Mac: which folders take up the most space">
 
-## Netzwerktest
+## Network test
 
-Er zeigt dir in etwa 10 bis 15 Sekunden, wie gut dein Internet gerade ist. Auf beiden Systemen gleich:
+In about 10 to 15 seconds, it shows you how good your internet connection is right now. It works the same on both systems:
 
-1. Auf das Symbol von Abu Cleaner klicken (Windows: neben der Uhr, Mac: oben rechts).
-2. Auf **Netzwerktest** klicken. Er startet sofort.
-3. Kurz warten. Ein laufender Test geht auch weiter, wenn du das Fenster schließt.
+1. Click the Abu Cleaner icon (Windows: next to the clock, Mac: top right).
+2. Click **Network test**. It starts right away.
+3. Wait a moment. The test keeps running even if you close the panel.
 
 <p>
-<img src="Bilder/mac-netzwerktest.png" width="300" alt="Ergebnis auf dem Mac: Sehr gut">
+<img src="Bilder/mac-netzwerktest.png" width="300" alt="Result on a Mac: Excellent">
 &nbsp;&nbsp;
-<img src="Bilder/windows-netzwerktest.png" width="300" alt="Ergebnis unter Windows: Sehr gut">
+<img src="Bilder/windows-netzwerktest.png" width="300" alt="Result on Windows: Excellent">
 </p>
 
-### Was das Ergebnis bedeutet
+### What the result means
 
-| Balken | Urteil | Reicht für | Download mindestens | Upload mindestens |
+| Bars | Rating | Good enough for | Download at least | Upload at least |
 |---|---|---|---|---|
-| ▮▮▮▮ | **Sehr gut** | alles, auch mehrere Personen gleichzeitig | 100 Mbit/s | 10 Mbit/s |
-| ▮▮▮▯ | **Gut** | Filme in 4K, Videoanrufe | 25 Mbit/s | 3 Mbit/s |
-| ▮▮▯▯ | **Mittel** | Filme in HD | 6 Mbit/s | 1 Mbit/s |
-| ▮▯▯▯ | **Schwach** | Surfen und Nachrichten | darunter | darunter |
+| ▮▮▮▮ | **Excellent** | anything, even several people at once | 100 Mbit/s | 10 Mbit/s |
+| ▮▮▮▯ | **Good** | 4K movies, video calls | 25 Mbit/s | 3 Mbit/s |
+| ▮▮▯▯ | **Fair** | HD movies | 6 Mbit/s | 1 Mbit/s |
+| ▮▯▯▯ | **Weak** | browsing and messages | below that | below that |
 
-Für ein Urteil müssen **beide** Werte reichen. Steht dort „Der Upload bremst“, wäre dein Download allein besser eingestuft.
+**Both** values have to be high enough for a rating. If it says “Upload is holding you back”, your download alone would have earned a better one.
 
-| Wert | Bedeutung |
+| Value | Meaning |
 |---|---|
-| **Download** | Wie schnell etwas zu dir kommt: Filme, Webseiten, Spiele. Mehr ist besser. |
-| **Upload** | Wie schnell du etwas sendest: Fotos, Videoanrufe, Cloud. Mehr ist besser. |
-| **Antwort** | Wie lange der Testserver für eine Antwort braucht, in Millisekunden. Weniger ist besser. Der Server kann weit weg stehen, deshalb zählt der Wert nicht ins Urteil. |
-| **WLAN** oder **Anschluss** | Wie stark dein WLAN ankommt, oder „Kabel“. |
+| **Download** | How fast things get to you: movies, websites, games. Higher is better. |
+| **Upload** | How fast you send things: photos, video calls, cloud storage. Higher is better. |
+| **Response** | How long the test server takes to answer, in milliseconds. Lower is better. The server may be far away, so this doesn’t count towards the rating. |
+| **Wi-Fi** or **Connection** | How strong your Wi-Fi signal is, or “Cable”. |
 
-**Gut zu wissen**
+**Good to know**
 
-- Der Test überträgt je nach Leitung einige hundert MB, bei sehr schnellem Internet auch mehr. Im Hotspot fragt die App deshalb vorher.
-- Die Werte schwanken. Teste zwei- oder dreimal, bevor du dich beim Anbieter beschwerst, am besten mit Kabel.
-- Übertragen werden nur Testdaten, nichts von deinem Computer. Gegenstelle sind Testserver von Apple. Windows 10 nutzt Cloudflare, weil Apples Server eine neuere Verschlüsselung verlangen. Wie bei jeder Website sehen diese Server deine IP-Adresse.
+- Depending on your connection, the test transfers a few hundred MB, or more if your internet is very fast. That’s why the app asks first when you’re on a hotspot.
+- Results vary. Test two or three times before you complain to your provider, ideally with a cable.
+- Only test data is sent, nothing from your computer. The test servers belong to Apple. Windows 10 uses Cloudflare, because Apple’s servers need newer encryption. Like any website, these servers see your IP address.
 
-### Wenn kein Ergebnis kommt
+### If you don’t get a result
 
-| Meldung | Was du tun kannst |
+| Message | What you can do |
 |---|---|
-| **Keine Verbindung** | WLAN einschalten oder Kabel prüfen. |
-| **Kein Internet** | Du bist verbunden, aber es geht nichts durch. Router neu starten. Im Hotel oder Café erst im Browser anmelden. |
-| **Testserver ausgelastet** | Nur Windows: Der Server nimmt gerade keine weiteren Tests von dir an. Warte bis zu einer Stunde. |
-| **Test fehlgeschlagen** | Noch einmal versuchen. Bleibt es dabei, VPN kurz ausschalten. |
+| **Not connected** | Turn on Wi-Fi or check the cable. |
+| **No internet** | You’re connected, but nothing gets through. Restart your router. In a hotel or café, sign in through the browser first. |
+| **Test server is busy** | Windows only: the server isn’t accepting more tests from you right now. Wait up to an hour. |
+| **Test failed** | Try again. If it keeps failing, turn off your VPN for a moment. |
 
-## Häufige Probleme
+## Troubleshooting
 
 <details>
-<summary><b>Windows: „Trotzdem ausführen“ fehlt oder Windows blockiert die App ganz</b></summary>
+<summary><b>Mac: I can’t delete an app</b></summary>
 
-Zuerst auf „Weitere Informationen“ klicken, erst dann erscheint der Knopf. Auf manchen neuen Windows-11-PCs ist „Smart App Control“ an. Es lässt Apps ohne Registrierung gar nicht zu. Schalte diesen Schutz nicht extra für Abu Cleaner ab, die App läuft auf diesem PC dann leider nicht.
+Up to version 2.1 this failed for many apps, even with “App Management” turned on. Download the new version. Apps from the App Store or from an installer belong to macOS. Removing them needs an administrator password, which Finder asks for:
+
+1. The first time, macOS asks whether Abu Cleaner may control Finder. Click “Allow”.
+2. Finder asks for your password or Touch ID. Abu Cleaner never sees the password.
+
+If it still doesn’t work, the app tells you why and gives you a button to the right setting.
 </details>
 
 <details>
-<summary><b>Windows: Das Fenster bleibt leer oder ruckelt</b></summary>
+<summary><b>Mac: “Open Anyway” isn’t there</b></summary>
 
-Meist liegt es am Grafiktreiber. Rechtsklick auf die Verknüpfung > Eigenschaften, im Feld „Ziel“ ganz hinten ` --grafik software` anhängen (mit Leerzeichen davor) und die App neu starten.
+The button only shows up after you’ve tried to open the file and it was blocked, and it disappears again after a while. Double-click the file once more, close the warning and go straight to System Settings.
 </details>
 
 <details>
-<summary><b>Windows: Das Symbol neben der Uhr fehlt</b></summary>
+<summary><b>Mac: the app keeps asking for access even though the switch is on</b></summary>
 
-Klick auf den Pfeil **^** neben der Uhr. Von dort kannst du es in die Taskleiste ziehen. Fehlt es auch dort: in Abu Cleaner > Einstellungen „Symbol neben der Uhr“ einschalten.
+This mostly happens if you had version 2.0 before. Go to System Settings > Privacy & Security > Full Disk Access, select “Abu Cleaner”, remove it with **–**, add it again with **+** and restart the app. You only need to do this once.
 </details>
 
 <details>
-<summary><b>Mac: „Dennoch öffnen“ ist nicht da</b></summary>
+<summary><b>Windows: “Run anyway” is missing, or Windows blocks the app completely</b></summary>
 
-Der Knopf erscheint erst, nachdem du die Datei einmal geöffnet hast und blockiert wurdest, und verschwindet nach einiger Zeit wieder. Also noch einmal doppelklicken, die Warnung schließen und direkt danach in die Systemeinstellungen gehen.
+Click “More info” first, the button only appears after that. Some new Windows 11 PCs have “Smart App Control” turned on. It doesn’t allow unregistered apps at all. Please don’t turn this protection off just for Abu Cleaner. Unfortunately, the app won’t run on that PC.
 </details>
 
 <details>
-<summary><b>Mac: Die App fragt weiter nach Zugriff, obwohl der Schalter an ist</b></summary>
+<summary><b>Windows: the window stays blank or stutters</b></summary>
 
-Das passiert vor allem, wenn vorher Version 2.0 installiert war. Systemeinstellungen > Datenschutz & Sicherheit > Festplattenvollzugriff: „Abu Cleaner“ auswählen, mit **–** entfernen, mit **+** neu hinzufügen und die App neu starten. Das ist nur einmal nötig.
+It’s usually the graphics driver. Right-click the shortcut > Properties, add ` --grafik software` at the very end of the “Target” field (with the space in front) and restart the app.
 </details>
 
 <details>
-<summary><b>Ich habe zu viel aufgeräumt</b></summary>
+<summary><b>Windows: the icon next to the clock is missing</b></summary>
 
-In der App unter „Verlauf“ auf „Zurückholen“ klicken. Das klappt, solange der Papierkorb nicht geleert wurde.
+Click the **^** arrow next to the clock. You can drag the icon from there to the taskbar. If it isn’t there either, turn on “Icon next to the clock” in Abu Cleaner > Settings.
 </details>
 
 <details>
-<summary><b>„RAM bereinigen“ bringt wenig</b></summary>
+<summary><b>I cleaned up too much</b></summary>
 
-Dann war schon aufgeräumt. Die App zeigt nur, was sie wirklich gemessen hat. Dauerhaft hilft nur, Programme zu beenden.
+In the app, go to “History” and click “Restore”. That works until you empty the Trash.
 </details>
 
 <details>
-<summary><b>Wie bekomme ich eine neue Version?</b></summary>
+<summary><b>“Free up RAM” doesn’t do much</b></summary>
 
-Hier neu laden und einfach darüber installieren. Von allein sucht die App nicht danach. Unter Windows Abu Cleaner vorher beenden.
+Then there wasn’t much to tidy up. The app only shows what it really measured. The only lasting help is to quit some apps.
 </details>
 
-Etwas anderes klappt nicht? Unter [Issues](https://github.com/belalabu08/abu-cleaner/issues) kannst du es beschreiben. Dafür brauchst du ein kostenloses GitHub-Konto. Nenne dein System und seine Version, und achte darauf, dass auf Bildschirmfotos nichts Privates zu sehen ist.
+<details>
+<summary><b>How do I get a new version?</b></summary>
 
-## Aufbau dieses Projekts
+Download it here again and install it over the old one. The app doesn’t look for updates by itself. On Windows, quit Abu Cleaner first.
+</details>
 
-| Ordner | Inhalt |
+Something else isn’t working? Describe it under [Issues](https://github.com/belalabu08/abu-cleaner/issues). You need a free GitHub account for that. Tell us your system and its version, and make sure your screenshots don’t show anything private.
+
+## What’s in this project
+
+What’s done and what’s still open is in the [roadmap](ROADMAP.md).
+
+| Folder | Contents |
 |---|---|
-| [`Mac/`](Mac/README.md) | Mac-Version: Quellcode, Tests, Bauanleitung (Swift, SwiftUI) |
-| [`Windows/`](Windows/README.md) | Windows-Version: Quellcode, Tests, Bauanleitung (C#, .NET 10, Avalonia) |
-| [`Bilder/`](Bilder) | Bilder für diese Seite, alle mit erfundenen Beispieldaten |
+| [`Mac/`](Mac/README.md) | Mac version: source code, tests, how to build it (Swift, SwiftUI). In German. |
+| [`Windows/`](Windows/README.md) | Windows version: source code, tests, how to build it (C#, .NET 10, Avalonia). In German. |
+| [`Bilder/`](Bilder) | Pictures for this page, all with made-up sample data |
+| [`Scripts/`](Scripts) | Checks that every text exists in both languages |
 
-Beide Versionen sind eigenständig und haben eigene Versionsnummern. Fertige Downloads liegen unter [Releases](https://github.com/belalabu08/abu-cleaner/releases/latest). Die Windows-Version nutzt freie Software anderer, deren Lizenzen stehen in [`Windows/Lizenzen`](Windows/Lizenzen/README.md).
+The two versions are independent and have their own version numbers. Finished downloads are under [Releases](https://github.com/belalabu08/abu-cleaner/releases/latest). The Windows version uses free software made by others. Their licenses are in [`Windows/Lizenzen`](Windows/Lizenzen/README.md).

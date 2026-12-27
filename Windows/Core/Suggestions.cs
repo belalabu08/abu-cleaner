@@ -1,7 +1,7 @@
 namespace AbuCleaner.Core;
 
 public enum SuggestionKind { Rebuildable, Installers, Trash, OldFiles, UnusedApps }
-public sealed record Suggestion(SuggestionKind Kind, string Title, string Reason, long Bytes, Risk Risk);
+public sealed record Suggestion(SuggestionKind Kind, Phrase Title, Phrase Reason, long Bytes, Risk Risk);
 
 /// <summary>Leitet aus den Analysen wenige, begründete Vorschläge ab. Es wird nichts vorausgewählt oder ausgeführt.</summary>
 public static class Advisor
@@ -11,14 +11,14 @@ public static class Advisor
     {
         var now = at ?? DateTime.Now;
         var list = new List<Suggestion>();
-        void Add(SuggestionKind kind, long bytes, long minimum, Risk risk, string title, string reason) { if (bytes >= minimum) list.Add(new(kind, title, reason, bytes, risk)); }
-        Add(SuggestionKind.Rebuildable, cleanup.Where(item => item.Risk == Risk.Low).Sum(item => item.Bytes), 1_000_000, Risk.Low, "Zwischendateien", "Entstehen bei Bedarf neu");
-        Add(SuggestionKind.Installers, cleanup.Where(item => item.Kind == CleanupKind.Installers).Sum(item => item.Bytes), 1_000_000, Risk.Medium, "Alte Installer", "Meist überflüssig");
-        Add(SuggestionKind.Trash, (trash ?? []).Sum(item => item.Bytes), 1_000_000, Risk.High, "Papierkorb", "Wird erst beim Leeren frei");
+        void Add(SuggestionKind kind, long bytes, long minimum, Risk risk, Phrase title, Phrase reason) { if (bytes >= minimum) list.Add(new(kind, title, reason, bytes, risk)); }
+        Add(SuggestionKind.Rebuildable, cleanup.Where(item => item.Risk == Risk.Low).Sum(item => item.Bytes), 1_000_000, Risk.Low, P("Temporary files", "Zwischendateien"), P("Recreated when needed", "Entstehen bei Bedarf neu"));
+        Add(SuggestionKind.Installers, cleanup.Where(item => item.Kind == CleanupKind.Installers).Sum(item => item.Bytes), 1_000_000, Risk.Medium, P("Old installers", "Alte Installer"), P("Usually no longer needed", "Meist überflüssig"));
+        Add(SuggestionKind.Trash, (trash ?? []).Sum(item => item.Bytes), 1_000_000, Risk.High, P("Recycle Bin", "Papierkorb"), P("Only freed when you empty it", "Wird erst beim Leeren frei"));
         var old = (map?.LargeFiles ?? []).Where(file => (now - file.Modified).TotalDays > 365).ToList();
-        Add(SuggestionKind.OldFiles, old.Sum(file => file.Bytes), StorageMapper.LargeLimit, Risk.High, "Große alte Dateien", $"{old.Count.Counted("Datei", "Dateien")}, über ein Jahr unverändert");
+        Add(SuggestionKind.OldFiles, old.Sum(file => file.Bytes), StorageMapper.LargeLimit, Risk.High, P("Large old files", "Große alte Dateien"), Both(() => L($"{old.Count.Counted(L("file", "Datei"), L("files", "Dateien"))}, unchanged for over a year", $"{old.Count.Counted(L("file", "Datei"), L("files", "Dateien"))}, über ein Jahr unverändert")));
         var unused = apps.Where(app => IsUnused(app, now, inUse)).ToList();
-        Add(SuggestionKind.UnusedApps, unused.Sum(app => sizes.GetValueOrDefault(app.Id)), 1_000_000, Risk.Medium, "Unbenutzte Programme", $"{unused.Count.Counted("Programm", "Programme")}, ein halbes Jahr nicht geöffnet");
+        Add(SuggestionKind.UnusedApps, unused.Sum(app => sizes.GetValueOrDefault(app.Id)), 1_000_000, Risk.Medium, P("Unused apps", "Unbenutzte Programme"), Both(() => L($"{unused.Count.Counted(L("app", "Programm"), L("apps", "Programme"))}, not opened for six months", $"{unused.Count.Counted(L("app", "Programm"), L("Apps", "Programme"))}, ein halbes Jahr nicht geöffnet")));
         return list.OrderBy(item => item.Risk).ThenByDescending(item => item.Bytes).ToList();
     }
 

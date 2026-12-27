@@ -28,13 +28,13 @@ public sealed class SimilarPhotoScanner(Places places)
 
     public PhotoResult Scan(string root, ScanMeter meter, CancellationToken cancel = default)
     {
-        meter.Phase("Fotos erfassen");
+        meter.Phase(P("Listing photos", "Fotos erfassen"));
         var found = new List<(string Path, FileFacts Facts)>();
         var unreadable = new PersonalFileFinder(places).Files(root, 25_000, DuplicateScanner.SkippedFolders, meter, (path, facts) =>
         {
             if (Formats.Contains(SafetyPolicy.Extension(path))) found.Add((path, facts));
         }, cancel);
-        meter.Update(now => now with { Phase = "Fotos vergleichen", Fraction = 0 });
+        meter.Update(now => now with { Phase = P("Comparing photos", "Fotos vergleichen"), Fraction = 0 });
 
         var described = new Candidate?[found.Count];
         var done = 0;

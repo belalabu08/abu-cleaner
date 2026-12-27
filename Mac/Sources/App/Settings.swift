@@ -2,19 +2,36 @@ import AppKit
 import Observation
 import SwiftUI
 
-enum Look: String, CaseIterable {
+enum Look: String, Choice {
+    // Die Werte stehen in gespeicherten Einstellungen und bleiben deshalb deutsch.
     case system = "Wie macOS", light = "Hell", dark = "Dunkel"
+    var title: String { switch self { case .system: L("Same as macOS", "Wie macOS"); case .light: L("Light", "Hell"); case .dark: L("Dark", "Dunkel") } }
+}
+
+extension Language: Choice {
+    /// Jede Sprache heißt in der Auswahl so, wie sie sich selbst nennt.
+    var title: String { name }
 }
 
 /// Bewusst wenige Schalter. Im Demo-Modus gelten sie nur bis zum Beenden.
 @Observable @MainActor
 final class AppSettings {
     private let store: UserDefaults
+    private let isDemo: Bool
     var showsMenuBar: Bool { didSet { store.set(showsMenuBar, forKey: "menueleiste") } }
     var notifies: Bool { didSet { store.set(notifies, forKey: "mitteilungen") } }
     var simpleMode: Bool { didSet { store.set(simpleMode, forKey: "einfach") } }
     var look: Look { didSet { store.set(look.rawValue, forKey: "erscheinungsbild"); applyLook() } }
     var introDone: Bool { didSet { store.set(introDone, forKey: "einfuehrungFertig") } }
+    /// Beim ersten Start Englisch, unabhängig von der Sprache des Macs. Alle Fenster wechseln sofort.
+    var language: Language {
+        didSet {
+            guard language != oldValue else { return }
+            store.set(language.rawValue, forKey: Language.key)
+            Language.current = language
+            SystemBridge.languageChanged(isDemo: isDemo)
+        }
+    }
     /// Bleibt erhalten, weil macOS die App nach der Freigabe oft neu startet.
     var introStep: Int { didSet { store.set(introStep, forKey: "einfuehrungSchritt") } }
 
@@ -28,6 +45,13 @@ final class AppSettings {
             store.set(!CommandLine.arguments.contains("--einfuehrung"), forKey: "einfuehrungFertig")
         }
         store.register(defaults: ["menueleiste": true])
+        self.isDemo = isDemo
+        // „--sprache de“ stellt die Demo für Prüfungen und Bilder gleich in einer Sprache dar.
+        let wanted = CommandLine.arguments.firstIndex(of: "--sprache").flatMap { CommandLine.arguments.dropFirst($0 + 1).first }.flatMap(Language.init)
+        let chosen = (isDemo ? wanted : nil) ?? Language.saved(in: store)
+        language = chosen
+        Language.current = chosen
+        SystemBridge.useSystemTexts(chosen)
         showsMenuBar = store.bool(forKey: "menueleiste")
         notifies = store.bool(forKey: "mitteilungen")
         simpleMode = store.bool(forKey: "einfach")
@@ -46,13 +70,27 @@ final class AppSettings {
     }
 }
 
+struct LanguagePicker: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        @Bindable var settings = model.settings
+        HStack(spacing: 16) {
+            Image(systemName: "globe").font(.system(size: 15)).foregroundStyle(Tone.accent).frame(width: 24).accessibilityHidden(true)
+            Text(L("Language", "Sprache")).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink)
+            Spacer(minLength: 0)
+            TabPicker(selection: $settings.language)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 11).card()
+    }
+}
+
 struct LookPicker: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         @Bindable var settings = model.settings
         HStack(spacing: 16) {
-            Image(systemName: "circle.lefthalf.filled").font(.system(size: 15)).foregroundStyle(Tone.accent).frame(width: 24)
-            Text("Aussehen").font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink)
+            Image(systemName: "circle.lefthalf.filled").font(.system(size: 15)).foregroundStyle(Tone.accent).frame(width: 24).accessibilityHidden(true)
+            Text(L("Appearance", "Aussehen")).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink)
             Spacer(minLength: 0)
             TabPicker(selection: $settings.look)
         }
@@ -66,14 +104,14 @@ struct PreferenceToggles: View {
     var body: some View {
         @Bindable var settings = model.settings
         VStack(spacing: 0) {
-            row("menubar.rectangle", "Symbol in der Menüleiste", nil, $settings.showsMenuBar)
+            row("menubar.rectangle", L("Menu bar icon", "Symbol in der Menüleiste"), nil, $settings.showsMenuBar)
             RowDivider()
-            row("bell", "Mitteilung, wenn fertig", nil,
+            row("bell", L("Notify me when done", "Mitteilung, wenn fertig"), nil,
                 Binding(get: { settings.notifies }, set: { on in
                     if on { SystemBridge.requestNotifications(model) } else { settings.notifies = false }
                 }))
             RowDivider()
-            row("sparkle", "Einfacher Modus", "Nur das Wichtigste", $settings.simpleMode)
+            row("sparkle", L("Simple mode", "Einfacher Modus"), L("Just the essentials", "Nur das Wichtigste"), $settings.simpleMode)
         }
         .card()
     }
@@ -81,7 +119,7 @@ struct PreferenceToggles: View {
     private func row(_ symbol: String, _ title: String, _ text: String?, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) {
             HStack(spacing: 16) {
-                Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(Tone.accent).frame(width: 24)
+                Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(Tone.accent).frame(width: 24).accessibilityHidden(true)
                     .symbolEffect(.bounce, value: value.wrappedValue && !Motion.isReduced)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink)

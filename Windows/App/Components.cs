@@ -37,7 +37,7 @@ public static class Parts
     public static Control Results<T>(Scan<T> scan, string progress, Action restart, Func<Control> idle, Func<T, Control> done) where T : class => new Live(() => scan.State.Value switch
     {
         ScanState.Running => Progress(scan.Meter, progress, scan.Cancel),
-        ScanState.Failed => Message("Suche abgebrochen", scan.Problem, symbol: "warning", actions: Buttons.Main("Erneut suchen", restart)),
+        ScanState.Failed => Message(L("Scan cancelled", "Suche abgebrochen"), scan.Problem, symbol: "warning", actions: Buttons.Main(L("Search again", "Erneut suchen"), restart)),
         ScanState.Done when scan.Value.Value is { } value => done(value),
         _ => idle(),
     }, () => (scan.State.Value, scan.Meter), new(0, 14));
@@ -48,10 +48,10 @@ public static class Parts
         var ticker = new Ticker(.15, () =>
         {
             var now = meter.Now;
-            phase.Text = now.Phase.Length == 0 ? title : now.Phase; files.Text = now.Files.Counted("Datei", "Dateien");
+            phase.Text = now.Phase?.Text ?? title; files.Text = now.Files.Counted(L("file", "Datei"), L("files", "Dateien"));
             bar.Opacity = now.Fraction is null ? 0 : 1; bar.Share = now.Fraction ?? 0;
         });
-        return new NightStage(Ui.Z(ticker, Ui.V(14, new Stage(Mood.Searching, 170, false).Pad(0, 40, 0, 28), bar, phase, files, Buttons.Side("Abbrechen", cancel).Escape().Center()).Middle().Pad(32))).Pad(32, 0, 32, 28);
+        return new NightStage(Ui.Z(ticker, Ui.V(14, new Stage(Mood.Searching, 170, false).Pad(0, 40, 0, 28), bar, phase, files, Buttons.Side(L("Cancel", "Abbrechen"), cancel).Escape().Center()).Middle().Pad(32))).Pad(32, 0, 32, 28);
     }
 
     public static Control Notice(string text, string symbol = "info", string tone = Tone.Accent, params Control?[] actions) =>
@@ -77,14 +77,14 @@ public static class Parts
     }
 
     /// <summary>Fußleiste mit Auswahl und Weg zur Bestätigung. Alles, was die Auswahl betrifft, steht hier und nur hier.</summary>
-    public static Control ActionBar(int count, long bytes, Action action, string? note = null, string button = "Entfernen …", params Control?[] extra) => Bottom(Ui.H(16,
-        count == 0 ? Ui.Soft("Nichts ausgewählt", 13) : Ui.H(16, Ui.Display(bytes.Size(), 16), Ui.Soft($"{count.ToString("N0", Format.German)} ausgewählt", 13), note is null ? null : Ui.Soft(note)),
-        Ui.Spacer(), Ui.H(10, extra), Buttons.Main(button, action, count > 0)));
+    public static Control ActionBar(int count, long bytes, Action action, string? note = null, string? button = null, params Control?[] extra) => Bottom(Ui.H(16,
+        count == 0 ? Ui.Soft(L("Nothing selected", "Nichts ausgewählt"), 13) : Ui.H(16, Ui.Display(bytes.Size(), 16), Ui.Soft(L($"{count.ToString("N0", Culture)} selected", $"{count.ToString("N0", Culture)} ausgewählt"), 13), note is null ? null : Ui.Soft(note)),
+        Ui.Spacer(), Ui.H(10, extra), Buttons.Main(button ?? L("Remove…", "Entfernen …"), action, count > 0)));
     /// <summary>Schwebende Leiste am unteren Rand.</summary>
     public static Control Bottom(Control child) { var card = Ui.Card(child, 24); ((Border)card.Child!).Padding = new(22, 11, 14, 11); return card.Pad(32, 4, 32, 20); }
 
     public static Control FileButtons(string path, string title) => Ui.H(4,
-        Fs.IsFolder(path) ? null : Buttons.Symbol("eye", $"{title} ansehen", () => Model.Preview.Value = path), Buttons.Symbol("folder", $"{title} im Explorer zeigen", () => SystemBridge.Reveal(path)));
+        Fs.IsFolder(path) ? null : Buttons.Symbol("eye", L($"Preview {title}", $"{title} ansehen"), () => Model.Preview.Value = path), Buttons.Symbol("folder", L($"Show {title} in Explorer", $"{title} im Explorer zeigen"), () => SystemBridge.Reveal(path)));
 
     /// <summary>Symbol wie im Explorer. Bis es geladen ist, steht dort ein einfaches.</summary>
     public static Control FileIcon(string path, double size = 28)
@@ -103,12 +103,12 @@ public static class Parts
     /// <summary>Aufklappbare Gruppe mit Haken für alles darin. In allen Aufräumlisten gleich, damit zugeklappt alles auf einen Blick passt.</summary>
     public static Control GroupHead(string symbol, string title, string text, int count, long bytes, int chosen, State<bool> isOpen, Action toggle, Func<Explanation>? about = null, string? hint = null, params Control?[] tags)
     {
-        var some = count.Counted("Objekt", "Objekte");
-        var check = new Tap(new Icon(chosen == 0 ? "ring" : "dot", 20, chosen == 0 ? Tone.InkSoft : Tone.Accent).Center(), toggle).Says($"{title} auswählen, {(chosen == 0 ? "nicht ausgewählt" : chosen == count ? "ausgewählt" : "teilweise ausgewählt")}");
+        var some = count.Counted(L("item", "Objekt"), L("items", "Objekte"));
+        var check = new Tap(new Icon(chosen == 0 ? "ring" : "dot", 20, chosen == 0 ? Tone.InkSoft : Tone.Accent).Center(), toggle).Says(L($"Select {title}, {(chosen == 0 ? L("not selected", "nicht ausgewählt") : chosen == count ? L("selected", "ausgewählt") : L("partly selected", "teilweise ausgewählt"))}", $"{title} auswählen, {(chosen == 0 ? L("not selected", "nicht ausgewählt") : chosen == count ? L("selected", "ausgewählt") : L("partly selected", "teilweise ausgewählt"))}"));
         if (chosen > 0) check.Content = Ui.Z(new Icon("dot", 20, Tone.Accent), new Icon(chosen == count ? "check" : "minus", 12, Tone.Card, 3).Center());
         var arrow = new OpenArrow(isOpen);
         var open = new Tap(Ui.H(14, new Icon(symbol, 20, Tone.Accent).Size(26), Ui.V(3, Ui.H(8, [Ui.Bold(title, 14), .. tags]).Left(), Ui.Soft(text).Tip(hint)).Fill(), Ui.Soft(some), Ui.Bold(bytes.Size(), 14).Size(84).AlignEnd(), arrow),
-            () => isOpen.Value = !isOpen.Peek, false).Says($"{title}, {some}, {bytes.Size()}, Einzelheiten {(isOpen.Peek ? "zuklappen" : "aufklappen")}");
+            () => isOpen.Value = !isOpen.Peek, false).Says(L($"{title}, {some}, {bytes.Size()}, {(isOpen.Peek ? L("collapse", "zuklappen") : L("expand", "aufklappen"))} details", $"{title}, {some}, {bytes.Size()}, Einzelheiten {(isOpen.Peek ? L("collapse", "zuklappen") : L("expand", "aufklappen"))}"));
         return new HoverRow(Ui.H(14, check, open.Fill(), about is null ? null : new AboutButton(title, null, about))) { Padding = new(18, 12) };
     }
     public static TextBlock AlignEnd(this TextBlock block) { block.TextAlignment = TextAlignment.Right; return block; }
@@ -215,7 +215,7 @@ public sealed class SelectRow : HoverRow
     public SelectRow(Picks picks, string path, string title, long bytes, string? detail = null, bool isLocked = false, Func<Explanation>? about = null, Func<bool>? isLockedNow = null, params Control?[] tags) : base(new Panel())
     {
         this.picks = picks; this.path = path; Padding = new(16, 8);
-        check = new Check(picks.Has(path), $"{title} auswählen", on => picks.Set(path, on)) { IsEnabled = !isLocked };
+        check = new Check(picks.Has(path), L($"Select {title}", $"{title} auswählen"), on => picks.Set(path, on)) { IsEnabled = !isLocked };
         buttons = Parts.FileButtons(path, title); buttons.Opacity = .4; buttons.Soft(OpacityProperty);
         Child = Ui.H(12, check, Parts.FileIcon(path), Ui.V(2, Ui.Medium(title), Ui.Soft(detail ?? AppModel.Shared.Places.Short(path), 11).AsPath().Tip(path)).Fill(), Ui.H(8, tags), Ui.Text(bytes.Size()).Size(78).AlignEnd(),
             Ui.H(4, about is null ? null : new AboutButton(title, path, about), buttons).Size(about is null ? 50 : 74));
@@ -243,7 +243,7 @@ public sealed class TabPicker<T> : Border where T : struct, Enum
     public TabPicker(State<T> selection, params (T Value, string Name)[] options)
     {
         this.selection = selection; CornerRadius = new(18); BorderThickness = new(1); Padding = new(2); HorizontalAlignment = HorizontalAlignment.Left; VerticalAlignment = VerticalAlignment.Center;
-        this.Tint(BackgroundProperty, Tone.At(Tone.Glass, .75)).Tint(BorderBrushProperty, Tone.Rim).Says("Ansicht");
+        this.Tint(BackgroundProperty, Tone.At(Tone.Glass, .75)).Tint(BorderBrushProperty, Tone.Rim).Says(L("View", "Ansicht"));
         marker.Tint(BackgroundProperty, Tone.Raised);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         foreach (var (value, name) in options)
@@ -297,7 +297,7 @@ public sealed class AboutButton : Tap
 {
     public AboutButton(string title, string? path, Func<Explanation> about) : base(new Border { Background = Brushes.Transparent, Padding = new(3), Child = new Icon("info", 15, Tone.InkSoft) })
     {
-        VerticalAlignment = VerticalAlignment.Center; this.Tip("Was ist das?").Says($"Was ist {title}?");
+        VerticalAlignment = VerticalAlignment.Center; this.Tip(L("What is this?", "Was ist das?")).Says(L($"About {title}", $"Was ist {title}?"));
         Click += (_, _) =>
         {
             var flyout = new Flyout { Content = AboutCard(title, path, about()), Placement = PlacementMode.Bottom };
@@ -336,18 +336,18 @@ public sealed class AboutButton : Tap
             if (peek.Value is { } found)
             {
                 foreach (var (name, bytes) in found.Parts) inside.Children.Add(Ui.H(10, Ui.Text(name, 11).Fill(), Ui.Text(bytes.Size(), 11)));
-                inside.Children.Add(Ui.Soft((found.Others > 0 ? found.Others.Counted("weiterer Eintrag", "weitere Einträge") + ", " : "") + found.Files.Counted("Datei", "Dateien") + " insgesamt", 11));
+                inside.Children.Add(Ui.Soft((found.Others > 0 ? found.Others.Counted(L("more item", "weiterer Eintrag"), L("more items", "weitere Einträge")) + ", " : "") + found.Files.Counted(L("file", "Datei"), L("files", "Dateien")) + L(" in total", " insgesamt"), 11));
             }
-            else inside.Children.Add(Ui.Soft("Inhalt wird gelesen …", 11));
+            else inside.Children.Add(Ui.Soft(L("Reading contents…", "Inhalt wird gelesen …"), 11));
             return new Border { Padding = new(10), CornerRadius = new(9), Margin = new(0, 14, 0, 0), Child = inside }.Tint(BackgroundProperty, Tone.At(Tone.Accent, .08));
         }
         return new Border
         {
             Width = 330, Padding = new(18),
             Child = Ui.V(14, Ui.V(3, Ui.Text(title, 14, Tone.Ink, FontWeight.SemiBold, true), path is null ? null : Ui.Soft(AppModel.Shared.Places.Short(path), 11, true).Tip(path)),
-                Ui.V(0, Part("Was ist das?", about.What), new Live(Contents)), Part("Was passiert beim Löschen?", about.Effect),
+                Ui.V(0, Part(L("What is this?", "Was ist das?"), about.What), new Live(Contents)), Part(L("What happens if I delete it?", "Was passiert beim Löschen?"), about.Effect),
                 about.Warning is null ? null : Ui.H(8, new Icon("warning", 15, about.IsFinal ? Tone.Alert : Tone.Caution).Top(), Ui.Text(about.Warning, 12, wraps: true).Fill()),
-                about.IsFinal ? null : Ui.V(12, Ui.Divider(0), Ui.H(8, new Icon("undo", 13, Tone.InkSoft).Top(), Ui.Soft("Kommt zuerst in den Papierkorb. Bis der geleert ist, kannst du es zurückholen, solange am alten Ort nichts Neues liegt.", 11, true).Fill()))),
+                about.IsFinal ? null : Ui.V(12, Ui.Divider(0), Ui.H(8, new Icon("undo", 13, Tone.InkSoft).Top(), Ui.Soft(L("Goes to the Recycle Bin first. Until you empty it, you can restore this, as long as nothing new has taken its old place.", "Kommt zuerst in den Papierkorb. Bis der geleert ist, kannst du es zurückholen, solange am alten Ort nichts Neues liegt."), 11, true).Fill()))),
         };
     }
 }

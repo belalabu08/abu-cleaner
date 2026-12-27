@@ -73,7 +73,7 @@ public sealed class WindowsRegistry : IRegistry
     public void Delete(RegistryPlace place, string name)
     {
         if (place.Hive != Hive.User) throw new UnauthorizedAccessException();
-        using var key = Open(place, true) ?? throw new IOException("Der Eintrag ist nicht mehr da.");
+        using var key = Open(place, true) ?? throw new ReportedException(P("The entry is no longer there.", "Der Eintrag ist nicht mehr da."));
         key.DeleteValue(name, true);
     }
 }
@@ -112,7 +112,7 @@ public sealed class DemoRegistry : IRegistry
     }
     public void Delete(RegistryPlace place, string name)
     {
-        lock (gate) { if (Entries.RemoveAll(value => Same(value, place) && value.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) == 0) throw new IOException("Der Eintrag ist nicht mehr da."); Save(); }
+        lock (gate) { if (Entries.RemoveAll(value => Same(value, place) && value.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) == 0) throw new ReportedException(P("The entry is no longer there.", "Der Eintrag ist nicht mehr da.")); Save(); }
     }
     public void DeleteKey(RegistryPlace place) { lock (gate) { Entries.RemoveAll(value => Same(value, place)); Save(); } }
 }

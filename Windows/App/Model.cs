@@ -14,7 +14,7 @@ public static class Pages
 {
     public static string Title(this Page page) => page switch
     {
-        Page.Overview => "Übersicht", Page.Guide => "Bereinigen", Page.Storage => "Speicher", Page.Cleanup => "Einzeln aufräumen", Page.Duplicates => "Doppeltes", Page.Apps => "Programme", Page.Care => "Wartung", _ => "Verlauf",
+        Page.Overview => L("Overview", "Übersicht"), Page.Guide => L("Clean Up", "Bereinigen"), Page.Storage => L("Storage", "Speicher"), Page.Cleanup => L("Clean up by hand", "Einzeln aufräumen"), Page.Duplicates => L("Duplicates", "Doppeltes"), Page.Apps => L("Apps", "Programme"), Page.Care => L("Maintenance", "Wartung"), _ => L("History", "Verlauf"),
     };
     public static string Symbol(this Page page) => page switch
     {
@@ -31,7 +31,7 @@ public sealed class Scan<T> where T : class
 {
     public readonly State<ScanState> State = new(ScanState.Idle);
     public readonly State<T?> Value = new(null);
-    public string Problem { get; private set; } = "";
+    public Phrase? Problem { get; private set; }
     public ScanMeter Meter { get; private set; } = new();
     private CancellationTokenSource? running;
     private Task task = Task.CompletedTask;
@@ -51,7 +51,7 @@ public sealed class Scan<T> where T : class
                 Value.Value = result; State.Value = ScanState.Done;
             }
             catch (Exception) when (mine.IsCancellationRequested) { }
-            catch (Exception error) { Problem = error.Message; State.Value = ScanState.Failed; }
+            catch (Exception error) { Problem = Explained.Of(error); State.Value = ScanState.Failed; }
         }
     }
     public void Cancel() { running?.Cancel(); running = null; State.Value = ScanState.Idle; }
@@ -234,7 +234,7 @@ public sealed class AppModel
 
     // Suchläufe
 
-    public IReadOnlyList<RunningApp> Running() => Places.IsDemo ? [new RunningApp("wellenfunk", "Wellenfunk")] : SystemReader.Running();
+    public IReadOnlyList<RunningApp> Running() => Places.IsDemo ? [new RunningApp("Ripple Radio", "Ripple Radio")] : SystemReader.Running();
 
     /// <summary>Im einfachen Modus fehlt, was Fachwissen braucht.</summary>
     public IReadOnlyList<CleanupItem> VisibleCleanup => (Cleanup.Value.Value ?? []).Where(item => !Settings.SimpleMode.Value || item.Kind != CleanupKind.Developer).ToList();
@@ -255,7 +255,7 @@ public sealed class AppModel
     public bool IsSearchable(string folder)
     {
         try { Policy.CheckSearchFolder(folder); return true; }
-        catch (RefusalException) { Alert.Value = $"„{Fs.NameOf(folder)}“ kann nicht untersucht werden. Wähle einen Ordner in deinem Benutzerordner oder auf einem anderen Laufwerk."; return false; }
+        catch (RefusalException) { Alert.Value = L($"“{Fs.NameOf(folder)}” can’t be scanned. Choose a folder in your user folder or on another drive.", $"„{Fs.NameOf(folder)}“ kann nicht untersucht werden. Wähle einen Ordner in deinem Benutzerordner oder auf einem anderen Laufwerk."); return false; }
     }
 
     // Papierkorb
@@ -275,7 +275,7 @@ public sealed class AppModel
     {
         if (Flow.Peek is not App.Flow.Trash { Items: var items }) return;
         var meter = new ScanMeter();
-        Flow.Value = new App.Flow.Working(meter, items.Count, "Papierkorb wird geleert");
+        Flow.Value = new App.Flow.Working(meter, items.Count, L("Emptying Recycle Bin", "Papierkorb wird geleert"));
         var report = await Task.Run(() => Emptier.Delete(items, meter));
         MarkEmptied(report);
         TrashChanged();
@@ -300,9 +300,9 @@ public sealed class AppModel
             await Task.Run(() => new StartupScanner(Places, Registry).Pause(item, pause));
             Startup.Value = (Startup.Peek ?? []).Select(other => other.Id == item.Id ? other with { IsPaused = pause } : other).ToList();
         }
-        catch (Exception error) { Alert.Value = $"Das hat nicht geklappt: {error.Message}"; Startup.Touch(); }
+        catch (Exception error) { Alert.Value = L($"That didn’t work: {error.Message}", $"Das hat nicht geklappt: {error.Message}"); Startup.Touch(); }
     }
-    public void ReviewOrphan(StartupItem item) { if (GuidedScanner.Orphan(item) is { } removal) Review(new("Verwaisten Eintrag entfernen?", [removal])); }
+    public void ReviewOrphan(StartupItem item) { if (GuidedScanner.Orphan(item) is { } removal) Review(new(L("Remove this leftover entry?", "Verwaisten Eintrag entfernen?"), [removal])); }
 
     // Von außen geöffnet
 
@@ -310,7 +310,7 @@ public sealed class AppModel
     {
         var files = paths.Where(path => Fs.Exists(path)).ToList();
         if (files.Count == 0) return;
-        if (Flow.Peek is not App.Flow.None) { Alert.Value = "Schließe zuerst das offene Fenster."; return; }
+        if (Flow.Peek is not App.Flow.None) { Alert.Value = L("Close the open window first.", "Schließe zuerst das offene Fenster."); return; }
         Settings.IntroDone.Value = true; ShowsSettings.Value = false; Inspected.Value = files;
     }
     /// <summary>Zeigt das Programm, zu dem eine Datei gehört, zum Deinstallieren.</summary>
@@ -319,7 +319,7 @@ public sealed class AppModel
         AppsTab.Value = App.AppsTab.Installed; Open(App.Page.Apps);
         LoadApps();
         await loading;
-        if (AppAt(path) is { } app) Select(app); else Alert.Value = $"„{Fs.NameOf(path)}“ steht nicht in der Liste der Programme oder gehört zu Windows.";
+        if (AppAt(path) is { } app) Select(app); else Alert.Value = L($"“{Fs.NameOf(path)}” isn’t in the list of apps, or it’s part of Windows.", $"„{Fs.NameOf(path)}“ steht nicht in der Liste der Programme oder gehört zu Windows.");
     }
     public InstalledApp? AppAt(string path) => Apps.Peek.FirstOrDefault(app => Fs.Same(app.Executable, path)) ?? Apps.Peek.FirstOrDefault(app => app.Folder is { } folder && Fs.Relative(path, folder) is not null);
 
@@ -364,7 +364,7 @@ public sealed class AppModel
     {
         if (Places.IsDemo) return;
         var hasAsked = await Task.Run(() => SystemReader.AppsInMemory(200).Where(running => Belongs(app, running.Path)).Count(SystemReader.AskToClose) > 0);
-        if (!hasAsked) Alert.Value = $"„{app.Name}“ läuft ohne Fenster. Beende es über sein Symbol neben der Uhr.";
+        if (!hasAsked) Alert.Value = L($"“{app.Name}” is running without a window. Quit it using its icon next to the clock.", $"„{app.Name}“ läuft ohne Fenster. Beende es über sein Symbol neben der Uhr.");
     }
 
     // Entfernen
@@ -373,7 +373,7 @@ public sealed class AppModel
     private bool IsBlocked(RemovalPlan plan)
     {
         if (plan.Items.FirstOrDefault(item => item.Program is not null)?.Program is not { } app || !IsRunning(app)) return false;
-        Alert.Value = $"„{app.Name}“ läuft noch. Beende das Programm und versuche es dann erneut.";
+        Alert.Value = L($"“{app.Name}” is still running. Quit it, then try again.", $"„{app.Name}“ läuft noch. Beende das Programm und versuche es dann erneut.");
         return true;
     }
     public void CloseFlow() => Flow.Value = new App.Flow.None();
@@ -384,7 +384,7 @@ public sealed class AppModel
         // Das Programm könnte inzwischen gestartet worden sein.
         if (IsBlocked(plan)) { CloseFlow(); return; }
         var meter = new ScanMeter();
-        Flow.Value = new App.Flow.Working(meter, plan.Items.Count, plan.HasProgram ? "Wird deinstalliert" : "Wird in den Papierkorb gelegt");
+        Flow.Value = new App.Flow.Working(meter, plan.Items.Count, plan.HasProgram ? L("Uninstalling", "Wird deinstalliert") : L("Moving to the Recycle Bin", "Wird in den Papierkorb gelegt"));
         var report = await Task.Run(() => Service.Remove(plan.Items, done => meter.Update(now => now with { Files = done })));
         Absorb(report);
         Flow.Value = new App.Flow.Finished(report);
@@ -423,7 +423,7 @@ public sealed class AppModel
         var problems = await Task.Run(() =>
         {
             var list = new List<string>();
-            foreach (var entry in entries) try { Service.Restore(entry); } catch (Exception error) { list.Add($"{entry.Title}: {error.Message}"); }
+            foreach (var entry in entries) try { Service.Restore(entry); } catch (Exception error) { list.Add($"{entry.Name}: {error.Message}"); }
             return list;
         });
         Entries.Value = History.Entries;
@@ -449,9 +449,9 @@ public sealed class AppModel
 
 public static class GuidedModes
 {
-    public static string Title(this CleanMode mode) => mode == CleanMode.Quick ? "Schnell" : "Gründlich";
+    public static string Title(this CleanMode mode) => mode == CleanMode.Quick ? L("Quick", "Schnell") : L("Deep", "Gründlich");
     public static string Symbol(this CleanMode mode) => mode == CleanMode.Quick ? "bolt" : "wand";
-    public static string Summary(this CleanMode mode) => mode == CleanMode.Quick ? "Meist unter 30 Sekunden" : "Findet mehr, dauert Minuten";
+    public static string Summary(this CleanMode mode) => mode == CleanMode.Quick ? L("Usually under 30 seconds", "Meist unter 30 Sekunden") : L("Finds more, takes a few minutes", "Findet mehr, dauert Minuten");
 }
 
 /// <summary>Ablauf der geführten Bereinigung: wählen, suchen, ansehen und bestätigen, Ergebnis.</summary>

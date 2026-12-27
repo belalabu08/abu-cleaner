@@ -27,7 +27,7 @@ private struct ModeCard: View {
                     .symbolEffect(.bounce, value: isHovered && !Motion.isReduced)
                     .frame(width: 50, height: 50).background(Brand.action, in: .circle)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("\(mode.title) bereinigen").font(.display(16)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Tone.ink)
+                    Text(L("\(mode.title) clean", "\(mode.title) bereinigen")).font(.display(16)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Tone.ink)
                     Text(mode.summary).font(.system(size: 12)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -38,7 +38,7 @@ private struct ModeCard: View {
             .spotlit().card().lifts(isHovered).contentShape(.rect)
         }
         .buttonStyle(PressStyle()).onHover { isHovered = $0 }.animation(Motion.quick, value: isHovered)
-        .accessibilityLabel("\(mode.title) bereinigen").accessibilityHint(mode.summary)
+        .accessibilityLabel(L("\(mode.title) clean", "\(mode.title) bereinigen")).accessibilityHint(mode.summary)
     }
 }
 
@@ -48,11 +48,11 @@ struct CleanScreen: View {
     var body: some View {
         let isSingle = model.screen == .cleanup, isChoosing = isSingle || model.guide.stage == 0
         VStack(spacing: 0) {
-            ScreenHeader(title: "Bereinigen", text: isSingle ? "Jede Datei selbst wählen" : "Räumt weg, was dein Mac nicht braucht") {
-                if isSingle, model.cleanup.state == .done { Button("Neu suchen") { model.scanCleanup() }.buttonStyle(SideButtonStyle()) }
+            ScreenHeader(title: L("Clean Up", "Bereinigen"), text: isSingle ? L("Pick every file yourself", "Jede Datei selbst wählen") : L("Clears out what your Mac doesn’t need", "Räumt weg, was dein Mac nicht braucht")) {
+                if isSingle, model.cleanup.state == .done { Button(L("Scan again", "Neu suchen")) { model.scanCleanup() }.buttonStyle(SideButtonStyle()) }
             }
             SubBar {
-                if !isChoosing { Text("\(model.guide.mode.title) bereinigen").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tone.ink) }
+                if !isChoosing { Text(L("\(model.guide.mode.title) clean", "\(model.guide.mode.title) bereinigen")).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tone.ink) }
                 else if isSingle || !model.settings.simpleMode {
                     TabPicker(selection: Binding(get: { isSingle ? CleanTab.single : .guided }, set: { model.screen = $0 == .single ? .cleanup : .guide }))
                 }
@@ -90,12 +90,12 @@ struct StepTrail: View {
                         else { Text("\(step)").font(.system(size: 11, weight: .semibold)).foregroundStyle(isNow ? .white : Tone.inkSoft) }
                     }
                     .frame(width: 22, height: 22)
-                    Text(["Suchen", "Ansehen", "Bereinigen"][step - 1]).font(.system(size: 13, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? Tone.ink : Tone.inkSoft).fixedSize()
+                    Text([L("Scan", "Suchen"), L("Review", "Ansehen"), L("Clean Up", "Bereinigen")][step - 1]).font(.system(size: 13, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? Tone.ink : Tone.inkSoft).fixedSize()
                 }
             }
         }
-        .accessibilityElement().accessibilityLabel("Ablauf")
-        .accessibilityValue(stage == 0 ? "Suchen, ansehen, bereinigen" : stage > 3 ? "Fertig" : "Schritt \(stage) von 3")
+        .accessibilityElement().accessibilityLabel(L("Progress", "Ablauf"))
+        .accessibilityValue(stage == 0 ? L("Scan, review, clean", "Suchen, ansehen, bereinigen") : stage > 3 ? L("Done", "Fertig") : L("Step \(stage) of 3", "Schritt \(stage) von 3"))
     }
 }
 
@@ -130,21 +130,21 @@ struct GuideScreen: View {
         case .done:
             if guide.findings.groups.isEmpty { nothing } else { GuideReview() }
         case .failed(let reason):
-            Message(symbol: "exclamationmark.triangle", title: "Suche abgebrochen", text: reason) {
-                Button("Zurück") { guide.reset() }.buttonStyle(SideButtonStyle())
-                Button("Erneut suchen") { guide.start(guide.mode) }.buttonStyle(MainButtonStyle())
+            Message(symbol: "exclamationmark.triangle", title: L("Scan cancelled", "Suche abgebrochen"), text: reason) {
+                Button(L("Back", "Zurück")) { guide.reset() }.buttonStyle(SideButtonStyle())
+                Button(L("Search again", "Erneut suchen")) { guide.start(guide.mode) }.buttonStyle(MainButtonStyle())
             }
         default:
-            Progressing(meter: guide.scan.meter, home: model.places.home, title: "Suche läuft") { guide.reset() }
+            Progressing(meter: guide.scan.meter, home: model.places.home, title: L("Scanning", "Suche läuft")) { guide.reset() }
         }
     }
 
     private var nothing: some View {
         VStack(spacing: 0) {
-            Message(mood: .content, title: guide.findings.isPartial ? "In der kurzen Zeit nichts gefunden" : "Alles sauber",
-                    text: guide.mode == .quick ? "„Gründlich“ sieht genauer hin" : nil) {
-                Button("Fertig") { guide.reset() }.buttonStyle(SideButtonStyle())
-                if guide.mode == .quick { Button("Gründlich suchen") { guide.start(.thorough) }.buttonStyle(MainButtonStyle()) }
+            Message(mood: .content, title: guide.findings.isPartial ? L("Nothing found in the short time", "In der kurzen Zeit nichts gefunden") : L("All clean", "Alles sauber"),
+                    text: guide.mode == .quick ? L("“Deep” takes a closer look", "„Gründlich“ sieht genauer hin") : nil) {
+                Button(L("Done", "Fertig")) { guide.reset() }.buttonStyle(SideButtonStyle())
+                if guide.mode == .quick { Button(L("Run a deep scan", "Gründlich suchen")) { guide.start(.thorough) }.buttonStyle(MainButtonStyle()) }
             }
             GuideNotices().padding(.horizontal, 32).padding(.bottom, 32)
         }
@@ -158,16 +158,16 @@ private struct GuideNotices: View {
         let found = model.guide.findings
         VStack(spacing: 10) {
             if !found.busyApps.isEmpty {
-                Notice(symbol: "app.badge", text: "\(found.busyApps.prefix(3).joined(separator: ", "))\(found.busyApps.count > 3 ? " +\(found.busyApps.count - 3)" : "") offen: \(found.busyBytes.asSize) ausgelassen") {
-                    Button("Neu suchen") { model.guide.start(model.guide.mode) }.buttonStyle(SideButtonStyle())
+                Notice(symbol: "app.badge", text: L("\(found.busyApps.prefix(3).joined(separator: ", "))\(found.busyApps.count > 3 ? " +\(found.busyApps.count - 3)" : "") open: skipped \(found.busyBytes.asSize)", "\(found.busyApps.prefix(3).joined(separator: ", "))\(found.busyApps.count > 3 ? " +\(found.busyApps.count - 3)" : "") offen: \(found.busyBytes.asSize) ausgelassen")) {
+                    Button(L("Scan again", "Neu suchen")) { model.guide.start(model.guide.mode) }.buttonStyle(SideButtonStyle())
                 }
             }
             if found.isPartial {
-                Notice(symbol: "clock", tint: Tone.caution, text: model.guide.mode == .quick ? "Nicht alles geprüft. „Gründlich“ findet mehr." : "Nicht alles geprüft")
+                Notice(symbol: "clock", tint: Tone.caution, text: model.guide.mode == .quick ? L("Not everything was checked. “Deep” finds more.", "Nicht alles geprüft. „Gründlich“ findet mehr.") : L("Not everything was checked", "Nicht alles geprüft"))
             }
             if !found.trashIsReadable {
-                Notice(symbol: "lock", tint: Tone.caution, text: "Papierkorb und geschützte Ordner fehlen") {
-                    Button("Zugriff erlauben") { model.showsSettings = true }.buttonStyle(SideButtonStyle())
+                Notice(symbol: "lock", tint: Tone.caution, text: L("Trash and protected folders not included", "Papierkorb und geschützte Ordner fehlen")) {
+                    Button(L("Allow access", "Zugriff erlauben")) { model.showsSettings = true }.buttonStyle(SideButtonStyle())
                 }
             }
         }
@@ -189,42 +189,42 @@ private struct GuideReview: View {
                 Stage(mood: .content, size: 92, onDisc: false, words: .beside)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(bytes.asSize).font(.display(42)).monospacedDigit().foregroundStyle(Tone.ink).contentTransition(.numericText(value: Double(bytes)))
-                    Text("ausgewählt von \(guide.findings.items.reduce(0) { $0 + $1.bytes }.asSize)").font(.system(size: 13)).foregroundStyle(Tone.inkSoft)
+                    Text(L("selected of \(guide.findings.items.reduce(0) { $0 + $1.bytes }.asSize)", "ausgewählt von \(guide.findings.items.reduce(0) { $0 + $1.bytes }.asSize)")).font(.system(size: 13)).foregroundStyle(Tone.inkSoft)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 32).frame(height: 128).animation(Motion.quick, value: bytes).nightStage().padding(.horizontal, 32)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    section("Vorausgewählt", sure).arrives(1)
-                    section("Du entscheidest", open).arrives(2)
+                    section(L("Selected for you", "Vorausgewählt"), sure).arrives(1)
+                    section(L("Your call", "Du entscheidest"), open).arrives(2)
                     GuideNotices().arrives(3)
                 }
                 .padding(.horizontal, 32).padding(.top, 18).padding(.bottom, 24)
             }
             .softEdges()
             HStack(spacing: 14) {
-                Button("Zurück") { guide.reset() }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
+                Button(L("Back", "Zurück")) { guide.reset() }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(chosen.isEmpty ? "Nichts ausgewählt" : chosen.count.counted("Objekt", "Objekte"))
+                    Text(chosen.isEmpty ? L("Nothing selected", "Nichts ausgewählt") : chosen.count.counted(L("item", "Objekt"), L("items", "Objekte")))
                         .font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(Tone.ink)
                     if !chosen.isEmpty {
-                        Text(final.isEmpty ? "Lässt sich zurückholen" : "Papierkorb-Inhalt wird endgültig gelöscht")
+                        Text(final.isEmpty ? L("Can be restored", "Lässt sich zurückholen") : L("Trash items will be deleted for good", "Papierkorb-Inhalt wird endgültig gelöscht"))
                             .font(.system(size: 12)).foregroundStyle(final.isEmpty ? Tone.inkSoft : Tone.alert)
                     }
                 }
                 Spacer()
                 // Bewusst ohne Eingabetaste: Entfernen soll nie aus Versehen passieren.
-                Button("Bereinigen") { if final.isEmpty { guide.confirm() } else { asksForTrash = true } }
+                Button(L("Clean Up", "Bereinigen")) { if final.isEmpty { guide.confirm() } else { asksForTrash = true } }
                     .buttonStyle(MainButtonStyle()).disabled(chosen.isEmpty)
             }
             .actionBar()
         }
-        .alert("Papierkorb-Inhalt endgültig löschen?", isPresented: $asksForTrash) {
-            Button("Endgültig löschen", role: .destructive) { guide.confirm() }
-            Button("Abbrechen", role: .cancel) {}
+        .alert(L("Permanently delete the items in the Trash?", "Papierkorb-Inhalt endgültig löschen?"), isPresented: $asksForTrash) {
+            Button(L("Delete permanently", "Endgültig löschen"), role: .destructive) { guide.confirm() }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            Text("\(final.count.counted("Objekt", "Objekte")) · \(final.reduce(0) { $0 + $1.bytes }.asSize). Das lässt sich nicht rückgängig machen.")
+            Text(L("\(final.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(final.reduce(0) { $0 + $1.bytes }.asSize). This can’t be undone.", "\(final.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(final.reduce(0) { $0 + $1.bytes }.asSize). Das lässt sich nicht rückgängig machen."))
         }
     }
 
@@ -256,13 +256,13 @@ private struct GuideGroupRow: View {
         VStack(spacing: 0) {
             GroupHead(symbol: group.kind.symbol, title: group.kind.title, text: group.kind.explanation, count: urls.count, bytes: group.bytes, chosen: chosen.count, isOpen: $isOpen, hint: names,
                       toggle: { if chosen.count == urls.count { guide.selection.subtract(urls) } else { guide.selection.formUnion(urls) } }, about: { group.kind.about }) {
-                if group.kind == .trash { Tag(text: "Endgültig", tint: Tone.alert) }
+                if group.kind == .trash { Tag(text: L("Permanent", "Endgültig"), tint: Tone.alert) }
             }
             if isOpen {
                 LazyVStack(spacing: 0) {
                     ForEach(group.items) { item in
                         RowDivider()
-                        SelectRow(url: item.url, title: item.title, detail: item.note.map { "\(item.url.shortPath(home: model.places.home)) · \($0)" }, bytes: item.bytes, isOn: .member(item.url, of: $guide.selection), about: { model.about(item) }) {}
+                        SelectRow(url: item.url, title: item.title.text, detail: item.note.map { "\(item.url.shortPath(home: model.places.home)) · \($0)" }, bytes: item.bytes, isOn: .member(item.url, of: $guide.selection), about: { model.about(item) }) {}
                     }
                 }
                 .padding(.leading, 32).transition(.opacity)
@@ -273,8 +273,8 @@ private struct GuideGroupRow: View {
 
     /// Ein Blick genügt, um zu sehen, worum es geht.
     private var names: String {
-        let first = group.items.prefix(3).map(\.title).joined(separator: ", ")
-        return group.items.count > 3 ? "\(first) und \((group.items.count - 3).counted("weiteres", "weitere"))" : first
+        let first = group.items.prefix(3).map(\.title.text).joined(separator: ", ")
+        return group.items.count > 3 ? L("\(first) and \((group.items.count - 3).counted(L("more", "weiteres"), L("more", "weitere")))", "\(first) und \((group.items.count - 3).counted(L("more", "weiteres"), L("more", "weitere")))") : first
     }
 }
 
@@ -288,9 +288,9 @@ private struct GuideProgress: View {
             VStack(spacing: 14) {
                 Stage(mood: .searching, size: 170, onDisc: false).padding(.bottom, 34)
                 ProgressView(value: Double(done), total: Double(max(1, total))).frame(width: 280).tint(Tone.accent)
-                Text(model.guide.isStopping ? "Hält an" : "Räumt auf").font(.display(20)).foregroundStyle(Tone.ink)
-                Text("\(done) von \(total)").font(.system(size: 13)).monospacedDigit().foregroundStyle(Tone.inkSoft)
-                Button("Anhalten") { model.guide.stop() }.buttonStyle(SideButtonStyle()).disabled(model.guide.isStopping).keyboardShortcut(.cancelAction)
+                Text(model.guide.isStopping ? L("Stopping", "Hält an") : L("Cleaning up", "Räumt auf")).font(.display(20)).foregroundStyle(Tone.ink)
+                Text(L("\(done) of \(total)", "\(done) von \(total)")).font(.system(size: 13)).monospacedDigit().foregroundStyle(Tone.inkSoft)
+                Button(L("Pause", "Anhalten")) { model.guide.stop() }.buttonStyle(SideButtonStyle()).disabled(model.guide.isStopping).keyboardShortcut(.cancelAction)
             }
             .padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -313,8 +313,8 @@ private struct GuideResult: View {
                     if report.didAnything {
                         let isFree = freed > 0 && waiting.isEmpty, amount = isFree ? freed : moved + report.trash.bytes
                         CountUp(value: amount).font(.display(50)).foregroundStyle(Tone.ink).id(amount)
-                        Text(isFree ? "frei geworden" : "bereinigt").font(.display(16)).foregroundStyle(Tone.ink)
-                    } else { Text("Nichts entfernt").font(.display(24)).foregroundStyle(Tone.ink) }
+                        Text(isFree ? L("freed up", "frei geworden") : L("cleaned up", "bereinigt")).font(.display(16)).foregroundStyle(Tone.ink)
+                    } else { Text(L("Nothing removed", "Nichts entfernt")).font(.display(24)).foregroundStyle(Tone.ink) }
                     if let text = summary(report) { Text(text).font(.system(size: 13)).foregroundStyle(Tone.inkSoft) }
                 }
                 Spacer(minLength: 0)
@@ -325,29 +325,29 @@ private struct GuideResult: View {
                     if !waiting.isEmpty {
                         HStack(spacing: 14) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("\(left.asSize) im Papierkorb").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tone.ink)
-                                Text(canRelease ? "Noch nicht frei" : "Zum Freigeben im Finder leeren")
+                                Text(L("\(left.asSize) in the Trash", "\(left.asSize) im Papierkorb")).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tone.ink)
+                                Text(canRelease ? L("Not freed up yet", "Noch nicht frei") : L("Empty it in Finder to free up the space", "Zum Freigeben im Finder leeren"))
                                     .font(.system(size: 12)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 12)
                             if guide.isReleasing { ProgressView().controlSize(.small) } else {
-                                Button("Zurückholen") { Motion.run { guide.undo() } }.buttonStyle(SideButtonStyle())
-                                if canRelease { Button("Platz freigeben") { asksToRelease = true }.buttonStyle(MainButtonStyle()) }
-                                else { Button("Papierkorb öffnen") { model.openTrash() }.buttonStyle(MainButtonStyle()) }
+                                Button(L("Restore", "Zurückholen")) { Motion.run { guide.undo() } }.buttonStyle(SideButtonStyle())
+                                if canRelease { Button(L("Free up the space", "Platz freigeben")) { asksToRelease = true }.buttonStyle(MainButtonStyle()) }
+                                else { Button(L("Open Trash", "Papierkorb öffnen")) { model.openTrash() }.buttonStyle(MainButtonStyle()) }
                             }
                         }
                         .padding(18).card().arrives(2)
                     }
                     if let failed = guide.released?.failed, failed > 0 {
-                        Notice(symbol: "exclamationmark.triangle", tint: Tone.alert, text: "\(failed.counted("Objekt", "Objekte")) nicht gelöscht") {
-                            Button("Papierkorb öffnen") { model.openTrash() }.buttonStyle(SideButtonStyle())
+                        Notice(symbol: "exclamationmark.triangle", tint: Tone.alert, text: L("\(failed.counted(L("item", "Objekt"), L("items", "Objekte"))) not deleted", "\(failed.counted(L("item", "Objekt"), L("items", "Objekte"))) nicht gelöscht")) {
+                            Button(L("Open Trash", "Papierkorb öffnen")) { model.openTrash() }.buttonStyle(SideButtonStyle())
                         }
                     }
                     if report.removal.historyProblem {
-                        Notice(symbol: "exclamationmark.triangle", tint: Tone.alert, text: "Verlauf nicht gespeichert. Zurückholen geht nur im Papierkorb.")
+                        Notice(symbol: "exclamationmark.triangle", tint: Tone.alert, text: L("History wasn’t saved. You can only restore from the Trash itself.", "Verlauf nicht gespeichert. Zurückholen geht nur im Papierkorb."))
                     }
                     if report.trash.failed > 0 {
-                        Notice(symbol: "exclamationmark.triangle", tint: Tone.alert, text: "\(report.trash.failed.counted("Objekt", "Objekte")) im Papierkorb geschützt oder verändert")
+                        Notice(symbol: "exclamationmark.triangle", tint: Tone.alert, text: L("\(report.trash.failed.counted(L("item", "Objekt"), L("items", "Objekte"))) in the Trash protected or changed", "\(report.trash.failed.counted(L("item", "Objekt"), L("items", "Objekte"))) im Papierkorb geschützt oder verändert"))
                     }
                     if !report.removal.failed.isEmpty { failures(report.removal.failed) }
                     if guide.mode == .thorough, !guide.isReleasing { more }
@@ -357,16 +357,16 @@ private struct GuideResult: View {
             .softEdges()
             HStack {
                 Spacer()
-                Button("Fertig") { Motion.run { guide.reset() } }.buttonStyle(SideButtonStyle()).keyboardShortcut(.defaultAction).disabled(guide.isBusy)
+                Button(L("Done", "Fertig")) { Motion.run { guide.reset() } }.buttonStyle(SideButtonStyle()).keyboardShortcut(.defaultAction).disabled(guide.isBusy)
             }
             .padding(.horizontal, 32).padding(.vertical, 14)
         }
         .animation(Motion.quick, value: guide.isReleasing)
-        .alert("Endgültig löschen?", isPresented: $asksToRelease) {
-            Button("Endgültig löschen", role: .destructive) { guide.release() }
-            Button("Abbrechen", role: .cancel) {}
+        .alert(L("Delete permanently?", "Endgültig löschen?"), isPresented: $asksToRelease) {
+            Button(L("Delete permanently", "Endgültig löschen"), role: .destructive) { guide.release() }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            Text("\(waiting.count.counted("eben bereinigtes Objekt", "eben bereinigte Objekte")) · \(left.asSize). Das lässt sich nicht rückgängig machen.")
+            Text(L("\(waiting.count.counted(L("item you just cleaned up", "eben bereinigtes Objekt"), L("items you just cleaned up", "eben bereinigte Objekte"))) · \(left.asSize). This can’t be undone.", "\(waiting.count.counted(L("item you just cleaned up", "eben bereinigtes Objekt"), L("items you just cleaned up", "eben bereinigte Objekte"))) · \(left.asSize). Das lässt sich nicht rückgängig machen."))
         }
     }
 
@@ -374,31 +374,31 @@ private struct GuideResult: View {
 
     private func summary(_ report: GuidedReport) -> String? {
         var parts: [String] = []
-        if report.wasStopped { parts.append("Angehalten, \((report.removal.untouched + report.trash.untouched).formatted(.number.locale(german))) unberührt") }
+        if report.wasStopped { parts.append(L("Stopped, \((report.removal.untouched + report.trash.untouched).formatted(.number.locale(Language.current.locale))) untouched", "Angehalten, \((report.removal.untouched + report.trash.untouched).formatted(.number.locale(Language.current.locale))) unberührt")) }
         let count = report.removal.removed.count + report.trash.deleted.count
-        if count > 0 { parts.append(count.counted("Objekt", "Objekte")) }
+        if count > 0 { parts.append(count.counted(L("item", "Objekt"), L("items", "Objekte"))) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func failures(_ failed: [RemovalFailure]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(failed.count.counted("Objekt blieb", "Objekte blieben")) liegen").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tone.ink)
+            Text(L("\(failed.count.counted(L("item stayed", "Objekt blieb"), L("items stayed", "Objekte blieben"))) behind", "\(failed.count.counted(L("item stayed", "Objekt blieb"), L("items stayed", "Objekte blieben"))) liegen")).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tone.ink)
             ForEach(failed.prefix(20)) { failure in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(failure.item.title).font(.system(size: 12, weight: .medium)).foregroundStyle(Tone.ink).lineLimit(1).truncationMode(.middle)
                     Text(failure.message).font(.system(size: 12)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if failed.count > 20 { Text("und \(failed.count - 20) weitere").font(.system(size: 12)).foregroundStyle(Tone.inkSoft) }
+            if failed.count > 20 { Text(L("and \(failed.count - 20) more", "und \(failed.count - 20) weitere")).font(.system(size: 12)).foregroundStyle(Tone.inkSoft) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(18).card()
     }
 
     /// Was nur du entscheiden kannst, bleibt außerhalb des geführten Ablaufs.
     private var more: some View {
-        Notice(symbol: "lightbulb", text: "Noch mehr Platz?") {
-            Button("Große Dateien") { model.storageTab = .large; model.screen = .storage }.buttonStyle(SideButtonStyle())
-            Button("Programme") { model.appsTab = .installed; model.screen = .apps }.buttonStyle(SideButtonStyle())
+        Notice(symbol: "lightbulb", text: L("Need more space?", "Noch mehr Platz?")) {
+            Button(L("Large files", "Große Dateien")) { model.storageTab = .large; model.screen = .storage }.buttonStyle(SideButtonStyle())
+            Button(L("Apps", "Programme")) { model.appsTab = .installed; model.screen = .apps }.buttonStyle(SideButtonStyle())
         }
     }
 }

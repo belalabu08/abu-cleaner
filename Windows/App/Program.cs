@@ -35,7 +35,6 @@ public static partial class Program
     /// <summary>Gemeinsam mit den Prüfbildern: Farben und Grundstil.</summary>
     internal static AppModel Prepare(Application app, string[] args)
     {
-        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = Format.German;
         app.Styles.Add(new FluentTheme()); Tone.Install(app);
         var model = new AppModel(args); model.Settings.Apply();
         return model;
@@ -56,17 +55,18 @@ public static partial class Program
         SystemBridge.TrayClicked += () => (panel ??= new((page, prepare) => { model.Settings.IntroDone.Value = true; prepare(); model.Open(page); Front(); }, Quit)).Toggle(SystemBridge.TrayPlace());
         SystemBridge.NoticeClicked += () => { model.Open(Page.Overview); Front(); };
         model.Settings.ShowsTray.Changed += () => SystemBridge.ShowTray(model.Settings.ShowsTray.Peek);
-        model.Analyzed += () => { if (model.Settings.Notifies.Peek && !window.IsActive) SystemBridge.Notify("Untersuchung fertig", Summary(model)); };
+        model.Analyzed += () => { if (model.Settings.Notifies.Peek && !window.IsActive) SystemBridge.Notify(L("Scan complete", "Untersuchung fertig"), Summary(model)); };
         window.Opened += (_, _) => { SystemBridge.ShowTray(model.Settings.ShowsTray.Peek); if (args.Length > 0) Follow(args); };
         window.Closed += (_, _) => panel?.Close();
+        if (!isDemo) { SystemBridge.SpeakInExplorer(); model.Settings.Language.Changed += SystemBridge.SpeakInExplorer; }
         if (!isDemo) Listen(orders => Dispatcher.UIThread.Post(() => Follow(orders)));
         window.Show(); app.Run(window);
     }
 
     private static string Summary(AppModel model)
     {
-        var free = model.Volume.Peek is { } volume ? $"{volume.Available.Size()} frei." : ""; var found = model.Suggestions.Sum(suggestion => suggestion.Bytes);
-        return found > 0 ? $"{free} {found.Size()} könntest du aufräumen.".Trim() : $"{free} Alles sauber.".Trim();
+        var free = model.Volume.Peek is { } volume ? L($"{volume.Available.Size()} free.", $"{volume.Available.Size()} frei.") : ""; var found = model.Suggestions.Sum(suggestion => suggestion.Bytes);
+        return found > 0 ? L($"{free} You could clean up {found.Size()}.", $"{free} {found.Size()} könntest du aufräumen.").Trim() : L($"{free} All clean.", $"{free} Alles sauber.").Trim();
     }
 
     // Aufträge gehen nur zwischen Programmen desselben Benutzers hin und her

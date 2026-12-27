@@ -5,9 +5,9 @@ struct AppsScreen: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            ScreenHeader(title: "Programme", text: model.appsTab == .installed ? "Samt Resten entfernen" : "Was von selbst startet") {}
+            ScreenHeader(title: L("Apps", "Programme"), text: model.appsTab == .installed ? L("Remove apps, leftovers included", "Samt Resten entfernen") : L("What starts on its own", "Was von selbst startet")) {}
             SubBar { TabPicker(selection: $model.appsTab) } trailing: {
-                if model.appsTab == .installed, !model.apps.isEmpty { Text(model.apps.count.counted("Programm", "Programme")) }
+                if model.appsTab == .installed, !model.apps.isEmpty { Text(model.apps.count.counted(L("app", "Programm"), L("apps", "Programme"))) }
             }
             switch model.appsTab {
             case .installed: InstalledList()
@@ -18,7 +18,10 @@ struct AppsScreen: View {
 }
 
 private struct InstalledList: View {
-    enum Order: String, CaseIterable { case name = "Name", size = "Größe", used = "Unbenutzt" }
+    enum Order: Choice {
+        case name, size, used
+        var title: String { switch self { case .name: L("Name", "Name"); case .size: L("Size", "Größe"); case .used: L("Least used", "Unbenutzt") } }
+    }
     @Environment(AppModel.self) private var model
     @State private var search = ""
     @State private var order = Order.name
@@ -38,7 +41,7 @@ private struct InstalledList: View {
             Group {
                 if let app = model.selectedApp { AppDetail(app: app).id(app.url) }
                 else {
-                    Message(title: "Programm wählen", text: "Oder ins Fenster ziehen") { EmptyView() }
+                    Message(title: L("Choose an app", "Programm wählen"), text: L("Or drag one into the window", "Oder ins Fenster ziehen")) { EmptyView() }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -53,17 +56,17 @@ private struct InstalledList: View {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Tone.inkSoft).accessibilityHidden(true)
-                    TextField("Suchen", text: $search).textFieldStyle(.plain).font(.system(size: 13))
+                    TextField(L("Search", "Suchen"), text: $search).textFieldStyle(.plain).font(.system(size: 13))
                 }
                 .padding(.horizontal, 11).padding(.vertical, 7).background(Tone.glass, in: .capsule).overlay { Capsule().strokeBorder(Tone.rim) }
-                ChoiceMenu(title: "Reihenfolge", current: order.rawValue) { Picker("Reihenfolge", selection: $order) { ForEach(Order.allCases, id: \.self) { Text($0.rawValue) } } }
+                ChoiceMenu(title: L("Sort by", "Reihenfolge"), current: order.title) { Picker(L("Sort by", "Reihenfolge"), selection: $order) { ForEach(Order.allCases, id: \.self) { Text($0.title) } } }
             }
             .padding(12)
             Rectangle().fill(Tone.line).frame(height: 1)
             if model.isLoadingApps && model.apps.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if apps.isEmpty {
-                Text(search.isEmpty ? "Keine Programme" : "Nichts gefunden")
+                Text(search.isEmpty ? L("No apps", "Keine Programme") : L("No matches", "Nichts gefunden"))
                     .font(.system(size: 13)).foregroundStyle(Tone.inkSoft).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -82,7 +85,7 @@ private struct InstalledList: View {
                 Image(nsImage: FileIcon.of(app.url.path)).resizable().frame(width: 30, height: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(app.name).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink).lineLimit(1)
-                    Text(app.lastUsed.map { $0.asDay } ?? "Nutzung unbekannt")
+                    Text(app.lastUsed.map { $0.asDay } ?? L("Usage unknown", "Nutzung unbekannt"))
                         .font(.system(size: 11)).foregroundStyle(Tone.inkSoft).lineLimit(1)
                 }
                 Spacer(minLength: 6)
@@ -116,13 +119,13 @@ struct AppDetail: View {
                 Spacer()
                 AboutButton(title: app.name, url: app.url) { .app(app.name) }
                 Button { model.reveal(app.url) } label: { Image(systemName: "folder") }
-                    .buttonStyle(.borderless).help("Im Finder zeigen").accessibilityLabel("\(app.name) im Finder zeigen")
+                    .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen")).accessibilityLabel(L("Show \(app.name) in Finder", "\(app.name) im Finder zeigen"))
             }
             .padding(20)
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 if model.isRunning(app) {
-                    Notice(symbol: "play.circle", tint: Tone.alert, text: "Läuft gerade") {
-                        Button("Beenden") { model.quit(app) }.buttonStyle(SideButtonStyle()).disabled(model.places.isDemo)
+                    Notice(symbol: "play.circle", tint: Tone.alert, text: L("Running now", "Läuft gerade")) {
+                        Button(L("Quit", "Beenden")) { model.quit(app) }.buttonStyle(SideButtonStyle()).disabled(model.places.isDemo)
                     }
                     .padding(.horizontal, 20).padding(.bottom, 14)
                 }
@@ -130,30 +133,30 @@ struct AppDetail: View {
             Rectangle().fill(Tone.line).frame(height: 1)
             switch model.leftovers.state {
             case .running, .idle:
-                ProgressView("Dateien suchen").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView(L("Looking for files", "Dateien suchen")).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let reason):
-                Message(symbol: "exclamationmark.triangle", title: "Suche nicht möglich", text: reason) {
-                    Button("Erneut suchen") { model.select(app) }.buttonStyle(SideButtonStyle())
+                Message(symbol: "exclamationmark.triangle", title: L("Couldn’t search", "Suche nicht möglich"), text: reason) {
+                    Button(L("Search again", "Erneut suchen")) { model.select(app) }.buttonStyle(SideButtonStyle())
                 }
             case .done:
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         if rest.isEmpty {
-                            Text("Keine weiteren Dateien")
+                            Text(L("No other files", "Keine weiteren Dateien"))
                                 .font(.system(size: 13)).foregroundStyle(Tone.inkSoft).padding(20)
                         } else {
-                            group("Einstellungen und Zwischenspeicher", nil,
+                            group(L("Settings and caches", "Einstellungen und Zwischenspeicher"), nil,
                                   rest.filter(\.isSafeDefault))
-                            group("Genau prüfen", "Kann Eigenes enthalten",
+                            group(L("Check carefully", "Genau prüfen"), L("May contain your own files", "Kann Eigenes enthalten"),
                                   rest.filter { !$0.isSafeDefault })
                         }
                         if model.settings.simpleMode, (model.leftovers.value ?? []).count > rest.count {
-                            Text("Dateien mit möglichen eigenen Inhalten bleiben.")
+                            Text(L("Files that may contain your own content will stay.", "Dateien mit möglichen eigenen Inhalten bleiben."))
                                 .font(.system(size: 12)).foregroundStyle(Tone.inkSoft).padding(16)
                         }
                         if !model.hasFullAccess {
-                            Notice(symbol: "lock", text: "Geschützte Daten fehlen") {
-                                Button("Zugriff erlauben") { model.showsSettings = true }.buttonStyle(SideButtonStyle())
+                            Notice(symbol: "lock", text: L("Protected data not included", "Geschützte Daten fehlen")) {
+                                Button(L("Allow access", "Zugriff erlauben")) { model.showsSettings = true }.buttonStyle(SideButtonStyle())
                             }
                             .padding(16)
                         }
@@ -161,16 +164,17 @@ struct AppDetail: View {
                 }
                 .softEdges()
                 HStack {
-                    Text(chosen.isEmpty ? "Nur das Programm" : "Programm + \(chosen.count.counted("Objekt", "Objekte"))")
+                    Text(chosen.isEmpty ? L("App only", "Nur das Programm") : L("App + \(chosen.count.counted(L("item", "Objekt"), L("items", "Objekte")))", "Programm + \(chosen.count.counted(L("item", "Objekt"), L("items", "Objekte")))"))
                         .font(.system(size: 13)).foregroundStyle(Tone.inkSoft)
                     Spacer()
-                    Button("Entfernen …") {
-                        let main = RemovalItem(url: app.url, title: app.name, bytes: model.appSizes[app.url] ?? 0, scope: .app, stamp: app.stamp, about: .app(app.name))
+                    Button(L("Remove…", "Entfernen …")) {
+                        let main = RemovalItem(url: app.url, title: Phrase(app.name), bytes: model.appSizes[app.url] ?? 0, scope: .app, stamp: app.stamp,
+                                               note: Obstacle.belongsToOthers(app.url) ? P("Finder will ask for an administrator password.", "Der Finder fragt nach einem Administrator-Passwort.") : nil, about: .app(app.name))
                         model.review(RemovalPlan(
-                            title: "„\(app.name)“ entfernen?",
+                            title: P("Remove “\(app.name)”?", "„\(app.name)“ entfernen?"),
                             items: [main] + chosen.map {
-                                RemovalItem(url: $0.url, title: "\(app.name): \($0.area)", bytes: $0.bytes, scope: .leftover, stamp: $0.stamp,
-                                            note: $0.mayHoldUserData ? "Kann eigene Inhalte enthalten." : nil, risk: $0.risk, about: $0.about(app: app.name))
+                                RemovalItem(url: $0.url, title: $0.title(app: app.name), bytes: $0.bytes, scope: .leftover, stamp: $0.stamp,
+                                            note: $0.mayHoldUserData ? P("May contain your own content.", "Kann eigene Inhalte enthalten.") : nil, risk: $0.risk, about: $0.about(app: app.name))
                             }))
                     }
                     .buttonStyle(MainButtonStyle())
@@ -195,7 +199,7 @@ struct AppDetail: View {
             }
             .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 4)
             ForEach(items) { item in
-                SelectRow(url: item.url, title: item.area, bytes: item.bytes,
+                SelectRow(url: item.url, title: item.area.text, bytes: item.bytes,
                           isOn: .member(item.url, of: $model.leftoverSelection), about: { item.about(app: app.name) }) { RiskBadge(risk: item.risk, compact: true) }
             }
         }
@@ -213,22 +217,22 @@ private struct StartupList: View {
                 HStack(spacing: 14) {
                     Image(systemName: "power").font(.system(size: 16)).foregroundStyle(Tone.accent).frame(width: 24)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Öffnet sich beim Anmelden").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
-                        Text("Verwaltet macOS selbst").font(.system(size: 12)).foregroundStyle(Tone.inkSoft)
+                        Text(L("Opens at login", "Öffnet sich beim Anmelden")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.ink)
+                        Text(L("Managed by macOS", "Verwaltet macOS selbst")).font(.system(size: 12)).foregroundStyle(Tone.inkSoft)
                     }
                     Spacer()
-                    Button("Öffnen") { model.openSettings("x-apple.systempreferences:com.apple.LoginItems-Settings.extension") }
+                    Button(L("Open", "Öffnen")) { model.openSettings("x-apple.systempreferences:com.apple.LoginItems-Settings.extension") }
                         .buttonStyle(SideButtonStyle())
                 }
                 .padding(16).card()
                 if let items = model.startup {
                     if items.isEmpty {
-                        Text("Keine Hintergrunddienste").font(.system(size: 13)).foregroundStyle(Tone.inkSoft)
+                        Text(L("No background services", "Keine Hintergrunddienste")).font(.system(size: 13)).foregroundStyle(Tone.inkSoft)
                     }
-                    section("Übrig geblieben", "Das Programm dazu fehlt", items.filter(\.programMissing))
-                    section("Läuft im Hintergrund", "Anhalten wirkt ab der nächsten Anmeldung",
+                    section(L("Left behind", "Übrig geblieben"), L("Their app is gone", "Das Programm dazu fehlt"), items.filter(\.programMissing))
+                    section(L("Running in the background", "Läuft im Hintergrund"), L("Pausing takes effect at your next login", "Anhalten wirkt ab der nächsten Anmeldung"),
                             items.filter { !$0.programMissing && $0.scope != .system })
-                    section("Für den ganzen Mac", "Nur zur Ansicht",
+                    section(L("For the whole Mac", "Für den ganzen Mac"), L("View only", "Nur zur Ansicht"),
                             items.filter { !$0.programMissing && $0.scope == .system })
                 } else { ProgressView().controlSize(.small).frame(maxWidth: .infinity) }
             }
@@ -236,12 +240,12 @@ private struct StartupList: View {
         }
         .softEdges()
         .onAppear { model.loadStartup() }
-        .confirmationDialog(pending.map { "Dienst von „\($0.owner)“ anhalten?" } ?? "",
+        .confirmationDialog(pending.map { L("Pause the service from “\($0.owner)”?", "Dienst von „\($0.owner)“ anhalten?") } ?? "",
                             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible, presenting: pending) { item in
-            Button("Anhalten") { model.setPaused(item, true) }
-            Button("Abbrechen", role: .cancel) {}
+            Button(L("Pause", "Anhalten")) { model.setPaused(item, true) }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { item in
-            Text("Gilt ab der nächsten Anmeldung. Funktionen von „\(item.owner)“ können fehlen. Du kannst es jederzeit wieder erlauben.")
+            Text(L("Takes effect at your next login. Some features of “\(item.owner)” may stop working. You can allow it again at any time.", "Gilt ab der nächsten Anmeldung. Funktionen von „\(item.owner)“ können fehlen. Du kannst es jederzeit wieder erlauben."))
         }
     }
 
@@ -268,10 +272,10 @@ private struct StartupList: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(item.owner).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.ink).lineLimit(1)
-                    if item.isPaused { Tag(text: "Angehalten", tint: Tone.caution) }
-                    if item.programMissing { Tag(text: "Programm fehlt", tint: Tone.alert) }
+                    if item.isPaused { Tag(text: L("Paused", "Angehalten"), tint: Tone.caution) }
+                    if item.programMissing { Tag(text: L("App missing", "Programm fehlt"), tint: Tone.alert) }
                 }
-                Text(item.programMissing ? "Läuft ins Leere" : "\(item.timing) \(item.purpose)")
+                Text(item.programMissing ? L("Leads nowhere", "Läuft ins Leere") : "\(item.timing) \(item.purpose)")
                     .font(.system(size: 12)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
                 if !model.settings.simpleMode {
                     Text(item.label).font(.system(size: 11)).foregroundStyle(Tone.inkSoft).lineLimit(1).truncationMode(.middle).help(item.program ?? item.url.path)
@@ -279,11 +283,11 @@ private struct StartupList: View {
             }
             Spacer(minLength: 12)
             if item.canRemove { AboutButton(title: item.owner, url: item.url) { .orphan(owner: item.owner, program: item.program) } }
-            if item.canRemove { Button("Entfernen …") { model.reviewOrphan(item) }.buttonStyle(SideButtonStyle()) }
-            else if item.isPaused { Button("Erlauben") { model.setPaused(item, false) }.buttonStyle(SideButtonStyle()) }
-            else if item.canPause { Button("Anhalten") { pending = item }.buttonStyle(SideButtonStyle()) }
+            if item.canRemove { Button(L("Remove…", "Entfernen …")) { model.reviewOrphan(item) }.buttonStyle(SideButtonStyle()) }
+            else if item.isPaused { Button(L("Allow", "Erlauben")) { model.setPaused(item, false) }.buttonStyle(SideButtonStyle()) }
+            else if item.canPause { Button(L("Pause", "Anhalten")) { pending = item }.buttonStyle(SideButtonStyle()) }
             Button { model.reveal(item.url) } label: { Image(systemName: "folder") }
-                .buttonStyle(.borderless).foregroundStyle(Tone.inkSoft).help("Im Finder zeigen").accessibilityLabel("\(item.owner) im Finder zeigen")
+                .buttonStyle(.borderless).foregroundStyle(Tone.inkSoft).help(L("Show in Finder", "Im Finder zeigen")).accessibilityLabel(L("Show \(item.owner) in Finder", "\(item.owner) im Finder zeigen"))
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
     }

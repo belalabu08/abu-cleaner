@@ -57,12 +57,12 @@ public sealed class NetworkModel(bool isDemo)
     /// <summary>Letztes Ergebnis für die Kachel.</summary>
     public string? Summary => Now.Value switch
     {
-        NetworkState.Running => "Läuft …",
+        NetworkState.Running => L("Running…", "Läuft …"),
         NetworkState.Done { Report: var report } => $"{report.Grade.Title()}, {report.Down.Megabits()} Mbit/s",
-        NetworkState.Failed { Failure: NetworkFailure.Offline } => "Keine Verbindung",
-        NetworkState.Failed { Failure: NetworkFailure.Unreachable } => "Kein Internet",
-        NetworkState.Failed { Failure: NetworkFailure.Busy } => "Später noch mal",
-        NetworkState.Failed => "Fehlgeschlagen",
+        NetworkState.Failed { Failure: NetworkFailure.Offline } => L("Not connected", "Keine Verbindung"),
+        NetworkState.Failed { Failure: NetworkFailure.Unreachable } => L("No internet", "Kein Internet"),
+        NetworkState.Failed { Failure: NetworkFailure.Busy } => L("Try later", "Später noch mal"),
+        NetworkState.Failed => L("Failed", "Fehlgeschlagen"),
         _ => null,
     };
 
@@ -88,13 +88,13 @@ public sealed class NetworkModel(bool isDemo)
 
 internal static class NetworkWords
 {
-    public static string Title(this NetworkGrade grade) => grade switch { NetworkGrade.Weak => "Schwach", NetworkGrade.Fair => "Mittel", NetworkGrade.Good => "Gut", _ => "Sehr gut" };
+    public static string Title(this NetworkGrade grade) => grade switch { NetworkGrade.Weak => L("Weak", "Schwach"), NetworkGrade.Fair => L("Fair", "Mittel"), NetworkGrade.Good => L("Good", "Gut"), _ => L("Excellent", "Sehr gut") };
     /// <summary>Wofür es reicht, oder was bremst.</summary>
     public static string Advice(this NetworkReport report) =>
-        report.Grade <= NetworkGrade.Fair && report.SignalGrade <= NetworkGrade.Fair ? "Näher am Router wird es besser" : report.IsHeldBackByUpload ? "Der Upload bremst"
-        : report.Grade switch { NetworkGrade.Weak => "Reicht zum Surfen", NetworkGrade.Fair => "Reicht für HD-Videos", NetworkGrade.Good => "Reicht für 4K-Videos", _ => "Reicht für alles" };
+        report.Grade <= NetworkGrade.Fair && report.SignalGrade <= NetworkGrade.Fair ? L("Move closer to your router", "Näher am Router wird es besser") : report.IsHeldBackByUpload ? L("Upload is holding you back", "Der Upload bremst")
+        : report.Grade switch { NetworkGrade.Weak => L("Fine for browsing", "Reicht zum Surfen"), NetworkGrade.Fair => L("Fine for HD video", "Reicht für HD-Videos"), NetworkGrade.Good => L("Fine for 4K video", "Reicht für 4K-Videos"), _ => L("Ready for anything", "Reicht für alles") };
     /// <summary>Bit pro Sekunde, wie Internetanbieter sie angeben.</summary>
-    public static string Megabits(this double bits) => (bits / 1e6).ToString(bits < 9.95e6 ? "0.0" : "#,0", Format.German);
+    public static string Megabits(this double bits) => (bits / 1e6).ToString(bits < 9.95e6 ? "0.0" : "#,0", Culture);
 }
 
 /// <summary>Netzwerktest im Fenster neben der Uhr: oben das Urteil, darunter die Messwerte.</summary>
@@ -102,18 +102,18 @@ internal sealed class NetworkPanel : Decorator
 {
     private static NetworkModel Network => AppModel.Shared.Network;
 
-    public NetworkPanel(Action back) => Child = Ui.V(14, TrayPanel.Header("Netzwerktest", back),
+    public NetworkPanel(Action back) => Child = Ui.V(14, TrayPanel.Header(L("Network test", "Netzwerktest"), back),
         Ui.H(18, new Live(() => Emblem(Network.Now.Value), () => Network.Now.Value).Size(104, 104),
             new Live(() => Ui.V(10, Outcome(Network.Now.Value), Action(Network.Now.Value)).Middle(), () => Network.Now.Value, new(0, 8)).Fill()).Size(height: 118),
         new Live(() => Network.Now.Value is NetworkState.Running or NetworkState.Done ? Values(Network.Now.Value) : null),
-        Ui.Soft("Lädt kurz Testdaten von Apple oder Cloudflare.", 11));
+        Ui.Soft(L("Briefly transfers test data from Apple or Cloudflare.", "Lädt kurz Testdaten von Apple oder Cloudflare."), 11));
 
     private static Pill Action(NetworkState state) => state switch
     {
-        NetworkState.Running => Buttons.Side("Abbrechen", Network.Cancel),
-        NetworkState.Asking => Buttons.Main("Trotzdem testen", () => Network.Start(true)),
-        NetworkState.Idle => Buttons.Main("Testen", () => Network.Start()),
-        _ => Buttons.Main("Neu testen", () => Network.Start()),
+        NetworkState.Running => Buttons.Side(L("Cancel", "Abbrechen"), Network.Cancel),
+        NetworkState.Asking => Buttons.Main(L("Test anyway", "Trotzdem testen"), () => Network.Start(true)),
+        NetworkState.Idle => Buttons.Main(L("Start test", "Testen"), () => Network.Start()),
+        _ => Buttons.Main(L("Test again", "Neu testen"), () => Network.Start()),
     };
 
     private static Control Emblem(NetworkState state)
@@ -130,14 +130,14 @@ internal sealed class NetworkPanel : Decorator
         static Control Line(string title, string text) => Ui.V(2, Ui.Bold(title, 14), Ui.Soft(text));
         return state switch
         {
-            NetworkState.Running => Line("Test läuft …", "Dauert etwa 10 Sekunden"),
-            NetworkState.Asking => Line("Datenvolumen sparen?", "Der Test braucht viel davon"),
+            NetworkState.Running => Line(L("Testing…", "Test läuft …"), L("Takes about 10 seconds", "Dauert etwa 10 Sekunden")),
+            NetworkState.Asking => Line(L("On limited data?", "Datenvolumen sparen?"), L("This test uses a lot of it", "Der Test braucht viel davon")),
             NetworkState.Done { Report: var report } => Ui.V(2, Ui.Display(report.Grade.Title(), 19), Ui.Soft(report.Advice())),
-            NetworkState.Failed { Failure: NetworkFailure.Offline } => Line("Keine Verbindung", "WLAN oder Kabel prüfen"),
-            NetworkState.Failed { Failure: NetworkFailure.Unreachable } => Line("Kein Internet", "Testserver antwortet nicht"),
-            NetworkState.Failed { Failure: NetworkFailure.Busy } => Line("Testserver ausgelastet", "Versuch es später noch mal"),
-            NetworkState.Failed => Line("Test fehlgeschlagen", "Versuch es noch mal"),
-            _ => Line("Bereit", "Dauert etwa 10 Sekunden"),
+            NetworkState.Failed { Failure: NetworkFailure.Offline } => Line(L("Not connected", "Keine Verbindung"), L("Check your Wi-Fi or cable", "WLAN oder Kabel prüfen")),
+            NetworkState.Failed { Failure: NetworkFailure.Unreachable } => Line(L("No internet", "Kein Internet"), L("Test server isn’t responding", "Testserver antwortet nicht")),
+            NetworkState.Failed { Failure: NetworkFailure.Busy } => Line(L("Test server is busy", "Testserver ausgelastet"), L("Please try again later", "Versuch es später noch mal")),
+            NetworkState.Failed => Line(L("Test failed", "Test fehlgeschlagen"), L("Please try again", "Versuch es noch mal")),
+            _ => Line(L("Ready", "Bereit"), L("Takes about 10 seconds", "Dauert etwa 10 Sekunden")),
         };
     }
 
@@ -148,12 +148,12 @@ internal sealed class NetworkPanel : Decorator
         return TrayPanel.Strip(
             TrayPanel.Reading("arrowdown", "Download", (report?.Down ?? live?.Down * 8)?.Megabits(), unit: "Mbit/s"),
             TrayPanel.Reading("arrowup", "Upload", (report?.Up ?? live?.Up * 8)?.Megabits(), unit: "Mbit/s"),
-            TrayPanel.Reading("clock", "Antwort", report?.Delay is { } delay ? $"{Math.Max(1, Math.Round(delay))}" : null, "Zeit bis zum Testserver und zurück. Steht er weit weg, ist sie höher.", "ms"),
+            TrayPanel.Reading("clock", L("Response", "Antwort"), report?.Delay is { } delay ? $"{Math.Max(1, Math.Round(delay))}" : null, L("Time to the test server and back. It’s higher if the server is far away.", "Zeit bis zum Testserver und zurück. Steht er weit weg, ist sie höher."), "ms"),
             report?.Link switch
             {
-                NetworkLink.Cable => TrayPanel.Reading("cable", "Anschluss", "Kabel", unit: " "),
-                NetworkLink.Mobile => TrayPanel.Reading("hotspot", "Anschluss", "Mobilfunk", unit: " "),
-                _ => TrayPanel.Reading("wifi", "WLAN", report?.SignalGrade is { } grade ? grade == NetworkGrade.Strong ? "Stark" : grade.Title() : null, report?.Signal is { } signal ? $"Empfang {signal} dBm" : "Empfang", "Signal"),
+                NetworkLink.Cable => TrayPanel.Reading("cable", L("Connection", "Anschluss"), L("Cable", "Kabel"), unit: " "),
+                NetworkLink.Mobile => TrayPanel.Reading("hotspot", L("Connection", "Anschluss"), L("Mobile", "Mobilfunk"), unit: " "),
+                _ => TrayPanel.Reading("wifi", L("Wi-Fi", "WLAN"), report?.SignalGrade is { } grade ? grade == NetworkGrade.Strong ? L("Strong", "Stark") : grade.Title() : null, report?.Signal is { } signal ? L($"Signal strength {signal} dBm", $"Empfang {signal} dBm") : L("Signal strength", "Empfang"), "Signal"),
             });
     }
 }
