@@ -26,7 +26,7 @@ struct RemovalSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(plan.title).font(.display(18)).foregroundStyle(Tone.ink)
-                Text(L("\(plan.items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(plan.bytes.asSize). The space is freed once you empty the Trash.", "\(plan.items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(plan.bytes.asSize). Frei wird der Platz erst beim Leeren des Papierkorbs."))
+                Text(plan.isFromCloud ? "\(plan.items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(plan.bytes.asSize)" : L("\(plan.items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(plan.bytes.asSize). The space is freed once you empty the Trash.", "\(plan.items.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(plan.bytes.asSize). Frei wird der Platz erst beim Leeren des Papierkorbs."))
                     .font(.system(size: 13)).foregroundStyle(Tone.inkSoft).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 14)
@@ -49,8 +49,11 @@ struct RemovalSheet: View {
                             RiskBadge(risk: item.risk, compact: true)
                             Text(item.bytes.asSize).font(.system(size: 12)).monospacedDigit().foregroundStyle(Tone.ink)
                             if let about = item.about { AboutButton(title: item.title.text, url: item.url) { about } }
-                            Button { preview = item.url } label: { Image(systemName: "eye") }.buttonStyle(.borderless).foregroundStyle(Tone.inkSoft)
-                                .help(L("Preview", "Vorschau")).accessibilityLabel(L("Preview \(item.title)", "Vorschau von \(item.title)"))
+                            // Was nur in iCloud liegt, würde die Vorschau erst herunterladen.
+                            if item.onDisk != 0 {
+                                Button { preview = item.url } label: { Image(systemName: "eye") }.buttonStyle(.borderless).foregroundStyle(Tone.inkSoft)
+                                    .help(L("Preview", "Vorschau")).accessibilityLabel(L("Preview \(item.title)", "Vorschau von \(item.title)"))
+                            }
                         }
                         .padding(.horizontal, 16).padding(.vertical, 8)
                     }
@@ -64,7 +67,7 @@ struct RemovalSheet: View {
                 Spacer()
                 Button(L("Cancel", "Abbrechen")) { model.closeFlow() }.buttonStyle(SideButtonStyle()).keyboardShortcut(.cancelAction)
                 // Bewusst ohne Eingabetaste: Entfernen soll nie aus Versehen passieren.
-                Button(L("Move to Trash", "In den Papierkorb")) { model.confirmRemoval() }.buttonStyle(MainButtonStyle(isRemoval: true))
+                Button(plan.isFromCloud ? L("Delete everywhere", "Überall löschen") : L("Move to Trash", "In den Papierkorb")) { model.confirmRemoval() }.buttonStyle(MainButtonStyle(isRemoval: true))
             }
             .padding(24)
         }
@@ -168,7 +171,7 @@ struct RemovalSheet: View {
             Text(success ? L("\(report.bytes.asSize) in the Trash", "\(report.bytes.asSize) im Papierkorb") : L("Nothing removed", "Nichts entfernt"))
                 .font(.display(18)).foregroundStyle(Tone.ink)
             if success {
-                Text(L("The space is freed once you empty it.", "Frei wird der Platz erst beim Leeren."))
+                Text(report.isFromCloud ? L("It stays there for 30 days. The space is freed at the latest when you empty it.", "Dort bleibt es 30 Tage. Frei wird der Platz spätestens beim Leeren.") : L("The space is freed once you empty it.", "Frei wird der Platz erst beim Leeren."))
                     .font(.system(size: 13)).foregroundStyle(Tone.inkSoft).multilineTextAlignment(.center).frame(maxWidth: 400)
             }
             if report.historyProblem {

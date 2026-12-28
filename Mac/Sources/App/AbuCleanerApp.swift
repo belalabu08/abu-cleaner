@@ -107,6 +107,7 @@ struct RootView: View {
                 case .guide, .cleanup: CleanScreen()
                 case .storage: StorageScreen().place("bereich", "storage")
                 case .duplicates: DuplicatesScreen().place("bereich", "duplicates")
+                case .cloud: CloudScreen().place("bereich", "cloud")
                 case .apps: AppsScreen().place("bereich", "apps")
                 case .care: CareScreen().place("bereich", "care")
                 case .history: HistoryScreen().place("bereich", "history")

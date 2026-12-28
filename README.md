@@ -23,11 +23,12 @@ For Mac and Windows. Free, no ads, no account.
 | **Clean Up** | Finds caches, old logs and unfinished downloads. Quick or deep. |
 | **Storage** | Shows which folders and files take up the most space. |
 | **Duplicates** | Finds identical files and similar photos. One copy always stays. |
+| **iCloud** (Mac) | Finds photo and video copies in your Photos library and lets you filter and sort all photos and videos, for example by size. What you delete there is gone on all your devices. Also lists files in iCloud Drive from 1 MB: take them off this Mac only, or delete them everywhere. |
 | **Apps** | Removes apps and shows what starts up with your computer. |
 | **Maintenance** | Empties the Trash and offers small fixes when something is stuck. |
 | **Icon in the menu bar or next to the clock** | RAM, processor, free space and the [network test](#network-test). |
 
-**Your files are safe:** before anything is deleted, you see a list and confirm it yourself. Whatever you clean up goes to the Trash, and you can bring it back. Something is only gone for good if the app clearly tells you so first. Two cases to know about: emptying the Trash and, on Windows, uninstalling an app.
+**Your files are safe:** before anything is deleted, you see a list and confirm it yourself. Whatever you clean up goes to the Trash, and you can bring it back. Photos from the iCloud section go to “Recently Deleted” in Photos for 30 days, but are gone right away if your iCloud storage is over its limit. Files from iCloud Drive stay in the Trash for 30 days. Something is only gone for good if the app clearly tells you so first. Two cases to know about: emptying the Trash and, on Windows, uninstalling an app.
 
 Abu Cleaner is **not antivirus software**.
 
@@ -190,7 +191,10 @@ Then there wasn’t much to tidy up. The app only shows what it really measured.
 <details>
 <summary><b>How do I get a new version?</b></summary>
 
-Download it here again and install it over the old one. The app doesn’t look for updates by itself. On Windows, quit Abu Cleaner first.
+Download it here again and open it. The app doesn’t look for updates by itself.
+
+- **Mac:** the installer replaces the old version. If Abu Cleaner is still running, it asks you to close it. Other old copies in your Applications folders are deleted too. Your settings and history stay. It never replaces a newer version with an older one.
+- **Windows:** quit Abu Cleaner first, then install it over the old version.
 </details>
 
 Something else isn’t working? Describe it under [Issues](https://github.com/belalabu08/abu-cleaner/issues). You need a free GitHub account for that. Tell us your system and its version, and make sure your screenshots don’t show anything private.

@@ -49,9 +49,12 @@ func canonicalPath(_ path: String) -> String? {
 }
 
 extension URL {
-    /// Pfad mit `~` statt des Benutzerordners.
+    /// Pfad mit `~` statt des Benutzerordners. Orte in iCloud heißen wie im Finder, etwa „iCloud Drive/Videos“.
     func shortPath(home: URL) -> String {
         let base = home.path
+        if let inside = SafetyPolicy.relative(path, to: CloudDrive.containers(home).path) {
+            for (folder, name) in CloudDrive.names where inside == folder || inside.hasPrefix(folder + "/") { return name + inside.dropFirst(folder.count) }
+        }
         if path == base { return "~" }
         return path.hasPrefix(base + "/") ? "~" + path.dropFirst(base.count) : path
     }

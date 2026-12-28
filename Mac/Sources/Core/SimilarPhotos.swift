@@ -73,43 +73,80 @@ struct SimilarPhotoScanner: Sendable {
             return seenContent.insert("\(size)-\(hash)").inserted
         }.sorted { $0.photo.pixels != $1.photo.pixels ? $0.photo.pixels > $1.photo.pixels : $0.photo.file.bytes > $1.photo.file.bytes }
 
-        var used = Set<Int>()
-        var prints: [Int: VNFeaturePrintObservation] = [:]
-        func feature(_ index: Int) -> VNFeaturePrintObservation? {
-            if let known = prints[index] { return known }
-            guard let image = Self.thumbnail(candidates[index].photo.url, size: 384) else { return nil }
-            let request = VNGenerateImageFeaturePrintRequest()
-            try? VNImageRequestHandler(cgImage: image).perform([request])
-            prints[index] = request.results?.first
-            return prints[index]
+        let known = candidates
+        let clusters = try Self.clusters(known.map { Look(hash: $0.hash, ratio: $0.ratio) },
+                                         feature: { Self.thumbnail(known[$0].photo.url, size: 384).flatMap(Self.feature) }) { done in
+            meter.update { $0.fraction = 0.8 + 0.2 * done }
         }
-        for seed in candidates.indices where !used.contains(seed) {
-            try Task.checkCancellation()
-            var members = [seed]
-            for other in candidates.indices.dropFirst(seed + 1) where !used.contains(other) {
-                let a = candidates[seed], b = candidates[other]
-                guard (a.hash ^ b.hash).nonzeroBitCount <= Self.hashDistance, abs(a.ratio - b.ratio) < 0.05 * a.ratio else { continue }
-                var distance: Float = .infinity
-                autoreleasepool {
-                    if let left = feature(seed), let right = feature(other) { try? left.computeDistance(&distance, to: right) }
-                }
-                // Flächige Bilder ohne Struktur sehen für beide Verfahren schnell gleich aus.
-                let flat = !(8...56).contains(a.hash.nonzeroBitCount)
-                if distance <= (flat ? 0.12 : Self.visionDistance) { members.append(other) }
-            }
-            if members.count > 1 {
-                used.formUnion(members)
-                let photos = members.map { candidates[$0].photo }
-                result.groups.append(PhotoGroup(photos: photos, best: photos[0].url))
-            }
-            prints[seed] = nil
-            let fraction = 0.8 + 0.2 * Double(seed + 1) / Double(candidates.count)
-            meter.update { $0.fraction = fraction }
+        result.groups = clusters.map { cluster in
+            let photos = cluster.map { known[$0.index].photo }
+            return PhotoGroup(photos: photos, best: photos[0].url)
         }
         result.groups.sort { a, b in
             a.photos.dropFirst().reduce(0) { $0 + $1.file.bytes } > b.photos.dropFirst().reduce(0) { $0 + $1.file.bytes }
         }
         return result
+    }
+
+    // MARK: Vergleich, gemeinsam für Dateien und Mediathek
+
+    struct Look: Sendable {
+        let hash: UInt64
+        let ratio: Double
+        func isClose(to other: Look) -> Bool { (hash ^ other.hash).nonzeroBitCount <= SimilarPhotoScanner.hashDistance && abs(ratio - other.ratio) < 0.05 * ratio }
+    }
+    /// Ein Bild der Gruppe und wie weit es vom ersten entfernt ist.
+    struct Match: Sendable { let index: Int; let bits: Int; let distance: Float }
+
+    /// Alles, was mindestens ein anderes Bild auf den ersten Blick trifft.
+    static func lookalikes(_ looks: [Look]) throws -> Set<Int> {
+        var found = Set<Int>()
+        for a in looks.indices {
+            try Task.checkCancellation()
+            for b in looks.indices.dropFirst(a + 1) where looks[a].isClose(to: looks[b]) { found.insert(a); found.insert(b) }
+        }
+        return found
+    }
+
+    /// Gruppen aus mindestens zwei Bildern. Das erste Bild jeder Gruppe steht in `looks` am weitesten vorn.
+    /// `skipping` ist schon vergeben, `accepts` darf strenger sein als der Bildvergleich.
+    static func clusters(_ looks: [Look], skipping: Set<Int> = [], accepts: (Int, Match) -> Bool = { _, _ in true }, feature: (Int) -> VNFeaturePrintObservation?, progress: (Double) -> Void) throws -> [[Match]] {
+        var used = skipping, result: [[Match]] = []
+        var prints: [Int: VNFeaturePrintObservation] = [:]
+        func print(_ index: Int) -> VNFeaturePrintObservation? {
+            if let known = prints[index] { return known }
+            prints[index] = feature(index)
+            return prints[index]
+        }
+        for seed in looks.indices where !used.contains(seed) {
+            try Task.checkCancellation()
+            var members = [Match(index: seed, bits: 0, distance: 0)]
+            for other in looks.indices.dropFirst(seed + 1) where !used.contains(other) {
+                let a = looks[seed], b = looks[other]
+                guard a.isClose(to: b) else { continue }
+                var distance: Float = .infinity
+                autoreleasepool {
+                    if let left = print(seed), let right = print(other) { try? left.computeDistance(&distance, to: right) }
+                }
+                // Flächige Bilder ohne Struktur sehen für beide Verfahren schnell gleich aus.
+                let flat = !(8...56).contains(a.hash.nonzeroBitCount)
+                let match = Match(index: other, bits: (a.hash ^ b.hash).nonzeroBitCount, distance: distance)
+                if distance <= (flat ? 0.12 : visionDistance), accepts(seed, match) { members.append(match) }
+            }
+            if members.count > 1 {
+                used.formUnion(members.map(\.index))
+                result.append(members)
+            }
+            prints[seed] = nil
+            progress(Double(seed + 1) / Double(looks.count))
+        }
+        return result
+    }
+
+    static func feature(_ image: CGImage) -> VNFeaturePrintObservation? {
+        let request = VNGenerateImageFeaturePrintRequest()
+        try? VNImageRequestHandler(cgImage: image).perform([request])
+        return request.results?.first
     }
 
     private static func describe(_ url: URL, _ info: stat) -> Candidate? {
@@ -150,7 +187,7 @@ struct SimilarPhotoScanner: Sendable {
 }
 
 /// Sammelt Ergebnisse paralleler Schritte in fester Reihenfolge.
-private final class Slots<Value: Sendable>: @unchecked Sendable {
+final class Slots<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [Value?]
     init(_ count: Int) { storage = Array(repeating: nil, count: count) }

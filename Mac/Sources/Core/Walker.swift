@@ -34,6 +34,8 @@ enum Walker {
 
     struct Result: Sendable {
         var unreadable = 0
+        /// Ordner, deren Inhalt nur in der Cloud bekannt ist.
+        var unlisted = 0
         var cancelled = false
     }
 
@@ -59,7 +61,9 @@ enum Walker {
             switch Int32(node.pointee.fts_info) {
             case FTS_D:
                 let entry = Entry(node: node)
-                if entry.info.st_flags & datalessFlag != 0 || visit(entry) == .skip {
+                let isUnlisted = entry.info.st_flags & datalessFlag != 0
+                if isUnlisted { result.unlisted += 1 }
+                if isUnlisted || visit(entry) == .skip {
                     node.pointee.fts_number = 1 // merkt sich: nie betreten, also auch nicht verlassen
                     fts_set(stream, node, FTS_SKIP)
                 }
@@ -118,9 +122,9 @@ enum Walker {
 }
 
 /// Führt blockierende Arbeit im Hintergrund aus und reicht einen Abbruch weiter.
-func inBackground<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+func inBackground<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
     let task = Task.detached(priority: .userInitiated) {
-        let value = try work()
+        let value = try await work()
         try Task.checkCancellation()
         return value
     }

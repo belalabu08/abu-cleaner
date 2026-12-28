@@ -2,11 +2,11 @@
 
 *Technical notes, in German. The English guide is on the [front page](../README.md).*
 
-Nativ in SwiftUI, ohne fremde Bibliotheken, ab macOS 14 auf Apple-Chips und Intel. Ins Internet geht nur der Netzwerktest, und nur auf Klick.
+Nativ in SwiftUI, ohne fremde Bibliotheken, ab macOS 14 auf Apple-Chips und Intel. Ins Internet geht nur der Netzwerktest, und nur auf Klick. Dazu holt macOS im Bereich „iCloud“ Vorschaubilder deiner Fotos aus iCloud, wenn sie auf dem Mac fehlen.
 
 **Nur benutzen?** Download und Schritt-für-Schritt-Anleitung stehen auf der [Startseite](../README.de.md#mac-installieren-und-starten). Hier geht es um Einzelheiten und ums Selberbauen. Alle Befehle laufen in diesem Ordner.
 
-Beim ersten Start zeigt ein kurzer Rundgang die fünf Bereiche Bereinigen, Speicher, Doppeltes, Programme und Wartung. Er lässt sich überspringen. Noch einmal ansehen: Einstellungen > „Einführung“.
+Beim ersten Start zeigt ein kurzer Rundgang die Bereiche Bereinigen, Speicher, Doppeltes, iCloud, Programme und Wartung. Er lässt sich überspringen. Noch einmal ansehen: Einstellungen > „Einführung“.
 
 ## Was sie kann
 
@@ -17,6 +17,7 @@ Beim ersten Start zeigt ein kurzer Rundgang die fünf Bereiche Bereinigen, Speic
 | Speicher | Der Lichtspeicher zeigt links den ganzen Mac (oben frei, unten belegt), rechts den geöffneten Ordner in Schichten: je höher, desto mehr Platz. Daneben dieselben Einträge der Größe nach, ein Klick öffnet die nächste Ebene. Dazu Dateitypen und große Dateien |
 | Bereinigen, Ansicht „Einzeln“ | Zwischenspeicher, Protokolle, Temporäres, abgebrochene Downloads, alte Installationsdateien, Entwicklerdaten |
 | Doppeltes | Gleiche Dateien und ähnliche Fotos vergleichen; mindestens eine Fassung bleibt immer |
+| iCloud | Foto-Kopien und Video-Kopien in der Fotos-Mediathek finden; alle Fotos und Videos nach Art und Jahr filtern, nach Größe, Datum, Länge oder Auflösung sortieren und überall löschen; Dateien in iCloud Drive nur vom Mac entfernen oder überall löschen |
 | Programme | Programm samt zugehöriger Dateien entfernen; Autostart verstehen und Dienste anhalten |
 | Wartung | Papierkorb leeren, Temporäres prüfen, kleine Handgriffe, Anleitungen |
 | Verlauf | Bericht je Sitzung, Entferntes zurücklegen, Kurve des freien Speichers |
@@ -72,6 +73,8 @@ Variante wählen, Fund ansehen, bestätigen, Ergebnis sehen. Danach lässt sich 
 
 - **Festplattenvollzugriff:** macht Messung, Restesuche und Papierkorb vollständig. Die Einführung und die Einstellungen zeigen, wie es geht.
 - **Dateien und Ordner:** Ohne Vollzugriff fragt macOS bei der ersten Suche einzeln.
+- **Fotos:** macOS fragt, wenn du den Bereich „iCloud“ zum ersten Mal nutzt, und noch einmal vor jedem Löschen.
+- **iCloud Drive:** Ohne Vollzugriff fragt macOS, wenn du die Ansicht „Dateien“ zum ersten Mal nutzt.
 - **App-Verwaltung:** macOS fragt, wenn du das erste Programm entfernst.
 - **Automation > Finder:** macOS fragt, wenn du das erste Programm entfernst, das ein Administrator-Passwort braucht.
 - **Mitteilungen:** nur, wenn du sie einschaltest.
@@ -102,7 +105,10 @@ Der Lichtspeicher ist ein Glasgefäß in diesem Raum: oben Nachthimmel für frei
 ## Bekannte Grenzen
 
 - Eigene Bausteine in der Kurzbefehle-App und direkte Spotlight-Aktionen brauchen App Intents. Deren Metadaten erzeugt nur das vollständige Xcode. Bis dahin gibt es die Adressen oben und Spotlight-Einträge.
-- Ähnliche Fotos: Zwei Verfahren müssen übereinstimmen. Stark beschnittene oder gedrehte Fassungen werden deshalb übersehen. Die Mediathek der Fotos-App bleibt außen vor.
+- Ähnliche Fotos: Zwei Verfahren müssen übereinstimmen. Stark beschnittene oder gedrehte Fassungen werden deshalb übersehen. Die Mediathek der Fotos-App hat dafür den Bereich „iCloud“; Videos und Bildschirmfotos vergleicht er nicht.
+- Größen in der Mediathek: Ab macOS 27 nennt Apple sie offiziell (`PHAssetResource.dataSize`), davor liest Abu Cleaner einen undokumentierten Wert. Fehlt er, steht das Objekt beim Sortieren am Ende und zählt nicht zur Summe. Gemeint ist die Größe samt Live-Film und Bearbeitungen.
+- Video-Kopien erkennt die App an Vorschaubild, Länge (höchstens 0,1 Sekunden Unterschied) und Aufnahmezeit. Den ganzen Film vergleicht sie nicht. Gekürzte Fassungen gelten nicht als Kopie, bloß ähnliche Videos werden nie von selbst ausgewählt.
+- iCloud Drive: Gezeigt werden Dateien ab 1 MB aus iCloud Drive, aus „Schreibtisch & Dokumente“ (falls abgeglichen) und aus Pages, Numbers, Keynote, Vorschau, TextEdit und QuickTime. Daten anderer Programme, Pakete wie Mediatheken und geteilte Dateien, die anderen gehören, bleiben außen vor. Ordner, deren Inhalt dieser Mac noch nicht kennt, werden gezählt, aber nicht geladen.
 - Welche Programme beim Anmelden aufgehen, gibt macOS anderen Apps nicht preis. Abu Cleaner öffnet dafür die Systemeinstellungen.
 - Wozu ein Hintergrunddienst dient, schätzt Abu Cleaner aus seinem Namen. Deshalb steht „vermutlich“ dabei.
 - Reste bereits gelöschter Programme werden nicht gesucht, nur verwaiste Autostart-Einträge.
@@ -112,7 +118,7 @@ Der Lichtspeicher ist ein Glasgefäß in diesem Raum: oben Nachthimmel für frei
 - Netzwerk zählt WLAN und Ethernet.
 - Der Netzwerktest nutzt `networkQuality` von macOS mit Apples Servern. Er überträgt je nach Leitung einige hundert MB, im Hotspot fragt er deshalb vorher. Die Antwortzeit gilt bis zu Apples nächstem Server und zählt nicht ins Urteil.
 - „macOS und Übriges“ ist der Rest der Rechnung und lässt sich nicht aufschlüsseln.
-- Nur in iCloud liegende Dateien werden übersprungen und nie heruntergeladen.
+- Nur in iCloud liegende Dateien werden nie heruntergeladen. Außerhalb des Bereichs „iCloud“ werden sie übersprungen. Bei Fotos kommen höchstens Vorschaubilder aus iCloud.
 - Es gibt keine automatischen Updates und keine geplanten Läufe.
 
 ## Entwickeln
@@ -128,6 +134,8 @@ Installationspaket aus der fertigen App, ohne neu zu bauen:
 ```bash
 Scripts/package.sh
 ```
+
+Das Paket ersetzt die App in „Programme“ in einem Schritt. Danach entfernt [`Scripts/postinstall`](Scripts/postinstall) weitere, gleich alte oder ältere Kopien in `/Applications` und `~/Applications`, erkannt an Kennung und Signatur. Über eine neuere Fassung installiert es nicht. Für jede Veröffentlichung müssen deshalb Versions- und Buildnummer in beiden `Info.plist` steigen.
 
 Schnelle Fassung nur für diesen Mac:
 

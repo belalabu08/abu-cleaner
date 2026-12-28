@@ -21,6 +21,8 @@ struct TourStop: Identifiable {
             Fact(symbol: "moon.stars", text: L("Free on top, used below", "Oben frei, unten belegt")), Fact(symbol: "square.3.layers.3d", text: L("Every layer is a folder", "Jede Schicht ist ein Ordner")), Fact(symbol: "cursorarrow.click", text: L("Click one to open it", "Ein Klick öffnet ihn"))]),
         TourStop(screen: .duplicates, text: L("One copy always stays", "Eine Fassung bleibt immer"), facts: [
             Fact(symbol: "doc.on.doc", text: L("Finds identical files", "Findet gleiche Dateien")), Fact(symbol: "photo.on.rectangle", text: L("Compares similar photos", "Vergleicht ähnliche Fotos")), Fact(symbol: "hand.tap", text: L("You choose what goes", "Du wählst, was wegkommt"))]),
+        TourStop(screen: .cloud, text: L("Tidy up photos and files", "Fotos und Dateien ausmisten"), facts: [
+            Fact(symbol: "square.on.square", text: L("Finds photo and video copies", "Findet Foto- und Video-Kopien")), Fact(symbol: "arrow.up.arrow.down", text: L("Filter by kind, sort by size", "Nach Art filtern, nach Größe sortieren")), Fact(symbol: "icloud.slash", text: L("Deleting works on all devices", "Löschen gilt auf allen Geräten"))]),
         TourStop(screen: .apps, text: L("Remove apps, leftovers included", "Samt Resten entfernen"), facts: [
             Fact(symbol: "trash", text: L("Finds the leftovers too", "Findet auch die Reste")), Fact(symbol: "clock", text: L("Shows what you haven’t used in ages", "Zeigt lange Unbenutztes")), Fact(symbol: "power", text: L("Pauses background services", "Hält Autostart-Dienste an"))]),
         TourStop(screen: .care, text: L("Quick fixes when something’s stuck", "Kleine Hilfen, wenn etwas hakt"), facts: [
@@ -61,6 +63,7 @@ struct TourView: View {
                         switch stop.screen {
                         case .storage: SpaceDemo()
                         case .duplicates: TwinDemo()
+                        case .cloud: SortDemo()
                         case .apps: AppDemo()
                         case .care: CareDemo()
                         default: CleanDemo()
@@ -201,6 +204,34 @@ private struct TwinDemo: View {
                 }
             }
         }
+    }
+}
+
+/// Videos rücken nach Größe an ihren Platz.
+private struct SortDemo: View {
+    @State private var isSorted = Motion.isReduced
+    private static let clips: [(scene: UInt64, bytes: Int64)] = [(20, 640_000_000), (25, 2_800_000_000), (31, 180_000_000), (44, 1_100_000_000)]
+    var body: some View {
+        let order = isSorted ? Self.clips.sorted { $0.bytes > $1.bytes } : Self.clips
+        HStack(alignment: .bottom, spacing: 18) {
+            ForEach(order, id: \.scene) { clip in
+                VStack(spacing: 12) {
+                    if let image = SamplePhotoLibrary.draw(clip.scene, width: 280, height: 210) {
+                        Image(decorative: image, scale: 2).resizable().aspectRatio(4 / 3, contentMode: .fit).clipShape(.rect(cornerRadius: 12))
+                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.45)) }
+                            .overlay { Image(systemName: "play.fill").font(.system(size: 15)).foregroundStyle(.white).shadow(color: .black.opacity(0.5), radius: 4) }
+                    }
+                    Text(clip.bytes.asSize).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Tone.ink)
+                }
+                .frame(width: 132)
+            }
+        }
+        .padding(30)
+        .task {
+            try? await Task.sleep(for: .seconds(0.8))
+            withAnimation(Motion.isReduced ? nil : .spring(duration: 0.8, bounce: 0.2)) { isSorted = true }
+        }
+        .accessibilityElement().accessibilityLabel(L("Example: videos sorted by size", "Beispiel: Videos nach Größe sortiert"))
     }
 }
 

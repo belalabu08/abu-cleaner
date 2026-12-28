@@ -8,8 +8,8 @@
 	<key>CFBundleExecutable</key><string>AbuCleaner</string>
 	<key>CFBundleIconFile</key><string>AbuCleaner</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>2.2</string>
-	<key>CFBundleVersion</key><string>4</string>
+	<key>CFBundleShortVersionString</key><string>2.3</string>
+	<key>CFBundleVersion</key><string>5</string>
 	<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
@@ -23,6 +23,8 @@
 	<key>NSNetworkVolumesUsageDescription</key><string>Abu Cleaner scans the drive you selected.</string>
 	<key>NSAppDataUsageDescription</key><string>Abu Cleaner looks for files that belong to an app you want to remove.</string>
 	<key>NSAppleEventsUsageDescription</key><string>Abu Cleaner asks Finder to move apps that need an administrator password. Finder shows the password prompt itself.</string>
+	<key>NSFileProviderDomainUsageDescription</key><string>Abu Cleaner lists the files in iCloud Drive to show what takes up space. It downloads nothing and only removes what you select and confirm.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>Abu Cleaner compares your photos on this Mac to find copies. It only deletes what you select and confirm.</string>
 	<key>NSAppBundlesUsageDescription</key><string>Abu Cleaner moves apps to the Trash that you explicitly selected.</string>
 	<key>CFBundleURLTypes</key>
 	<array><dict>

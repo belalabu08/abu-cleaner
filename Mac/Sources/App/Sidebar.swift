@@ -16,7 +16,7 @@ struct Sidebar: View {
     /// Der einfache Modus lässt Bereiche weg, deren Arbeit „Bereinigen“ übernimmt oder die Fachwissen brauchen.
     /// Wer über einen Vorschlag dort landet, sieht den Bereich trotzdem.
     private var sections: [Section] {
-        [Section(title: nil, screens: [.overview, .guide]), Section(title: L("Find space", "Platz finden"), screens: [.storage, .duplicates, .apps]),
+        [Section(title: nil, screens: [.overview, .guide]), Section(title: L("Find space", "Platz finden"), screens: [.storage, .duplicates, .cloud, .apps]),
          Section(title: "Mac", screens: [.care, .history])].map { section in
             Section(title: section.title, screens: section.screens.filter { !model.settings.simpleMode || $0 == model.screen || $0 != .care })
         }
@@ -129,6 +129,7 @@ struct Sidebar: View {
             return found((model.duplicates.value?.groups ?? []).reduce(0) { sum, group in
                 sum + group.bytesEach * Int64(max(0, group.files.count - 1 - group.clones.count))
             })
+        case .cloud: return model.cloud.copies.state == .running || model.cloud.all.state == .running || model.cloudFiles.scan.state == .running ? .busy : found(model.cloud.spareBytes)
         default: return .none
         }
     }

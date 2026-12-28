@@ -6,5 +6,7 @@
 "NSNetworkVolumesUsageDescription" = "Abu Cleaner durchsucht das Laufwerk, das du ausgewählt hast.";
 "NSAppDataUsageDescription" = "Abu Cleaner sucht nach Dateien, die zu einem Programm gehören, das du entfernen möchtest.";
 "NSAppleEventsUsageDescription" = "Abu Cleaner bittet den Finder, Programme zu verschieben, für die es ein Administrator-Passwort braucht. Danach fragt der Finder selbst.";
+"NSFileProviderDomainUsageDescription" = "Abu Cleaner listet die Dateien in iCloud Drive auf und zeigt, was Platz braucht. Es wird nichts geladen und nur entfernt, was du auswählst und bestätigst.";
+"NSPhotoLibraryUsageDescription" = "Abu Cleaner vergleicht deine Fotos auf diesem Mac, um Kopien zu finden. Gelöscht wird nur, was du auswählst und bestätigst.";
 "NSAppBundlesUsageDescription" = "Abu Cleaner legt Programme in den Papierkorb, die du ausdrücklich dafür ausgewählt hast.";
 "Files and folders" = "Dateien und Ordner";

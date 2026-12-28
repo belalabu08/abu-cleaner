@@ -111,6 +111,36 @@ struct TabPicker<Tab: Choice>: View {
     }
 }
 
+/// Sichtbare Filterknöpfe. Im schmalen Fenster fallen zuerst die Anzahlen weg.
+struct FilterChips<Value: Hashable>: View {
+    struct Option { let value: Value; let title: String; let count: Int }
+    let options: [Option]
+    let selected: Value
+    let choose: (Value) -> Void
+    var body: some View {
+        ViewThatFits(in: .horizontal) { row(counted: true, padding: 11); row(counted: false, padding: 11); row(counted: false, padding: 8) }
+            .accessibilityElement(children: .contain).accessibilityLabel(L("Filter", "Filter"))
+    }
+    private func row(counted: Bool, padding: CGFloat) -> some View {
+        HStack(spacing: 6) {
+            ForEach(options, id: \Option.value) { (option: Option) in
+                let isOn = option.value == selected, count = option.count.formatted(.number.locale(Language.current.locale))
+                Button { Motion.run { choose(option.value) } } label: {
+                    HStack(spacing: 5) {
+                        Text(option.title).fontWeight(isOn ? .semibold : .medium)
+                        if counted { Text(count).monospacedDigit().opacity(0.7) }
+                    }
+                    .font(.system(size: 12)).lineLimit(1).fixedSize().foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(Tone.ink))
+                    .padding(.horizontal, padding).padding(.vertical, 5)
+                    .background(isOn ? AnyShapeStyle(Brand.action) : AnyShapeStyle(Tone.accent.opacity(0.09)), in: .capsule).contentShape(.capsule)
+                }
+                .buttonStyle(.plain).disabled(option.count == 0 && !isOn).opacity(option.count == 0 && !isOn ? 0.4 : 1)
+                .help("\(option.title): \(count)").accessibilityLabel(option.title).accessibilityValue(count).accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+    }
+}
+
 struct RiskBadge: View {
     let risk: Risk
     var compact = false
@@ -212,6 +242,7 @@ struct SelectRow<Tags: View>: View {
     let bytes: Int64
     @Binding var isOn: Bool
     var isLocked = false
+    var canPreview = true
     var about: (() -> Explanation)?
     @ViewBuilder var tags: Tags
     @State private var isHovered = false
@@ -233,7 +264,7 @@ struct SelectRow<Tags: View>: View {
             Text(bytes.asSize).font(.system(size: 13)).monospacedDigit().foregroundStyle(Tone.ink).lineLimit(1).frame(width: 72, alignment: .trailing)
             HStack(spacing: 8) {
                 if let about { AboutButton(title: title, url: url, about: about) }
-                FileButtons(url: url, title: title).opacity(isHovered ? 1 : 0.35)
+                FileButtons(url: url, title: title, canPreview: canPreview).opacity(isHovered ? 1 : 0.35)
             }
             .frame(width: 66, alignment: .trailing)
         }
@@ -325,7 +356,8 @@ struct SectionTitle: View {
 /// Fußleiste mit Auswahl und Weg zur Bestätigung. Alles, was die Auswahl betrifft, steht hier und nur hier.
 struct ActionBar<Extra: View>: View {
     let count: Int
-    let bytes: Int64
+    /// Fehlt, wenn keine Größe bekannt ist.
+    let bytes: Int64?
     var note: String?
     var button = L("Remove…", "Entfernen …")
     let action: () -> Void
@@ -335,9 +367,13 @@ struct ActionBar<Extra: View>: View {
             if count == 0 {
                 Text(L("Nothing selected", "Nichts ausgewählt")).foregroundStyle(Tone.inkSoft)
             } else {
-                Text(bytes.asSize).font(.display(16)).monospacedDigit().foregroundStyle(Tone.ink).contentTransition(.numericText(value: Double(bytes)))
-                Text(L("\(count.formatted(.number.locale(Language.current.locale))) selected", "\(count.formatted(.number.locale(Language.current.locale))) ausgewählt")).foregroundStyle(Tone.inkSoft)
-                if let note { Text(note).font(.system(size: 12)).foregroundStyle(Tone.inkSoft) }
+                if let bytes { Text(bytes.asSize).font(.display(16)).monospacedDigit().foregroundStyle(Tone.ink).contentTransition(.numericText(value: Double(bytes))).lineLimit(1).fixedSize() }
+                let chosen = Text(L("\(count.formatted(.number.locale(Language.current.locale))) selected", "\(count.formatted(.number.locale(Language.current.locale))) ausgewählt")).foregroundStyle(Tone.inkSoft).lineLimit(1).fixedSize()
+                if let note {
+                    let remark = Text(note).font(.system(size: 12)).foregroundStyle(Tone.inkSoft).lineLimit(1).fixedSize()
+                    // Im schmalen Fenster rückt der Hinweis unter die Anzahl.
+                    ViewThatFits(in: .horizontal) { HStack(spacing: 16) { chosen; remark }; VStack(alignment: .leading, spacing: 1) { chosen; remark } }
+                } else { chosen }
             }
             Spacer()
             extra
@@ -349,7 +385,7 @@ struct ActionBar<Extra: View>: View {
 }
 
 extension ActionBar where Extra == EmptyView {
-    init(count: Int, bytes: Int64, note: String? = nil, button: String = L("Remove…", "Entfernen …"), action: @escaping () -> Void) {
+    init(count: Int, bytes: Int64?, note: String? = nil, button: String = L("Remove…", "Entfernen …"), action: @escaping () -> Void) {
         self.init(count: count, bytes: bytes, note: note, button: button, action: action) { EmptyView() }
     }
 }

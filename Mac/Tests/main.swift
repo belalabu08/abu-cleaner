@@ -709,6 +709,239 @@ section("Festplattenvollzugriff") { box in
     print("  Auf diesem Mac vorhanden: \(present.count) von \(real.count), Zugriff für diesen Test: \(DiskAccess.isGranted(.real()))")
 }
 
+/// Wartet auf eine Aufgabe, die im Hintergrund läuft.
+func result<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) throws -> T {
+    nonisolated(unsafe) var value: Result<T, any Error>?
+    let done = DispatchSemaphore(value: 0)
+    Task.detached { do { value = .success(try await work()) } catch { value = .failure(error) }; done.signal() }
+    guard done.wait(timeout: .now() + 60) == .success else { throw CocoaError(.userCancelled) } // hängt
+    return try value!.get()
+}
+
+section("Mediathek: filtern und sortieren") { _ in
+    typealias View = PhotoArrangement
+    let all = try SamplePhotoLibrary().photos(meter: ScanMeter())
+    expect(all.count > 400 && Set(all.map(\.id)).count == all.count, "Gemischte Sammlung")
+    expect(View(order: .largest).apply(to: all).count == all.count, "Ohne Filter bleibt alles da")
+
+    // Jede Kombination gegen eine unabhängig gerechnete Erwartung über die ganze Sammlung.
+    let calendar = Calendar.current
+    func belongs(_ photo: LibraryPhoto, _ filter: View.Filter) -> Bool {
+        switch filter {
+        case .all: true
+        case .photos: photo.kind != .video && photo.kind != .screenshot
+        case .videos: photo.kind == .video
+        case .live: photo.kind == .live
+        case .screenshots: photo.kind == .screenshot
+        case .favorites: photo.isFavorite
+        }
+    }
+    func rank(_ photo: LibraryPhoto, _ order: View.Order) -> Double {
+        switch order {
+        case .largest: photo.bytes.map(Double.init) ?? -1
+        case .newest: photo.taken?.timeIntervalSince1970 ?? -.greatestFiniteMagnitude
+        case .oldest: photo.taken.map { -$0.timeIntervalSince1970 } ?? -.greatestFiniteMagnitude
+        case .longest: photo.kind == .video ? photo.seconds : -1
+        case .sharpest: Double(photo.width * photo.height)
+        }
+    }
+    var combinations = 0
+    for filter in View.Filter.allCases {
+        for period in View.periods(in: all) {
+            let expected = Set(all.filter { photo in
+                guard belongs(photo, filter) else { return false }
+                switch period {
+                case .any: return true
+                case .undated: return photo.taken == nil
+                case .year(let year): return photo.taken.map { calendar.component(.year, from: $0) } == year
+                }
+            }.map(\.id))
+            for order in View.Order.allCases {
+                let shown = View(filter: filter, period: period, order: order).apply(to: all), ranks = shown.map { rank($0, order) }
+                expect(shown.count == expected.count && Set(shown.map(\.id)) == expected, "\(filter), \(period), \(order): richtige Auswahl")
+                expect(zip(ranks, ranks.dropFirst()).allSatisfy { $0 >= $1 }, "\(filter), \(period), \(order): durchgehend sortiert")
+                expect(View(filter: filter, period: period, order: order).apply(to: all.shuffled()) == shown, "\(filter), \(period), \(order): unabhängig von der Ladereihenfolge")
+                combinations += 1
+            }
+        }
+    }
+    print("  \(combinations) Kombinationen aus Art, Jahr und Reihenfolge")
+    let largest = View(order: .largest).apply(to: all)
+    expect(largest[0].bytes == all.compactMap(\.bytes).max(), "Das größte Objekt der ganzen Sammlung steht vorn")
+    expect(largest.last?.bytes == nil && largest.contains { $0.kind == .video } && largest.contains { $0.kind == .photo }, "Unbekannte Größe am Ende, Fotos und Videos gemeinsam sortiert")
+    expect(View(order: .oldest).apply(to: all).last?.taken == nil && View(order: .newest).apply(to: all).last?.taken == nil, "Ohne Datum immer am Ende")
+
+    let counts = View.filters(in: all)
+    expect(counts.first?.count == all.count && counts.allSatisfy { row in row.count == all.count { belongs($0, row.filter) } }, "Anzahl je Art")
+    let stills = all.filter { $0.kind == .photo && !$0.isFavorite }.map { LibraryPhoto(id: $0.id, kind: .photo, taken: $0.taken, width: $0.width, height: $0.height) }
+    expect(View.filters(in: stills).map(\.filter) == [.all, .photos], "Leere Arten stehen nicht zur Wahl")
+    expect(!View.orders(in: stills).contains(.largest) && !View.orders(in: stills).contains(.longest), "Größe und Länge nur, wenn bekannt")
+
+    var many: [LibraryPhoto] = []
+    for index in 0..<30_000 {
+        let taken = Date(timeIntervalSince1970: Double(index * 7_919 % 90_000) * 9_000), bytes = Int64(index * 104_729 % 1_000_003)
+        many.append(LibraryPhoto(id: String(index), kind: index % 5 == 0 ? .video : .photo, taken: taken, width: 4032, height: 3024, bytes: bytes))
+    }
+    let start = Date(), sorted = View(filter: .videos, order: .largest).apply(to: many)
+    expect(sorted.count == 6_000, "Große Sammlung")
+    print("  30.000 Objekte in \(Int(Date().timeIntervalSince(start) * 1000)) ms (ungeglättete Prüffassung)")
+}
+
+section("Mediathek: Kopien") { _ in
+    let library = SamplePhotoLibrary(), found = try result { try await PhotoCopyFinder(library: library).scan(meter: ScanMeter()) }
+    let planned = found.photos.groups.filter { !$0.id.hasPrefix("x") }, groups = Dictionary(uniqueKeysWithValues: planned.map { (String($0.id.prefix(1)), $0) })
+    expect(planned.count == 4, "Alle vier vorbereiteten Gruppen: \(planned.map(\.id))")
+    print("  Dazu \(found.photos.groups.count - planned.count) zufällig ähnliche Gruppen")
+    for (name, size) in [("a", 3), ("c", 2), ("d", 2)] {
+        expect(groups[name]?.photos.count == size && groups[name]?.isSameShot == true, "\(name): alle Fassungen derselben Aufnahme")
+        expect(groups[name]?.best.id == name + "0" && groups[name]?.copies.contains(name + "0") == false, "\(name): die größte bleibt")
+    }
+    expect(groups["b"]?.photos.count == 3 && groups["b"]?.copies.isEmpty == true, "Ähnliche werden gezeigt, aber nie von selbst ausgewählt")
+    expect(found.photos.groups.allSatisfy { group in group.photos.allSatisfy { $0.kind == .photo || $0.kind == .live } }, "Keine Videos oder Bildschirmfotos")
+    expect(found.groups.allSatisfy { $0.copies.isEmpty || ["a", "c", "d", "v"].contains(String($0.id.prefix(1))) }, "Sonst gilt nichts als Kopie")
+    expect(found.photos.groups.prefix(3).allSatisfy(\.isSameShot) && found.photos.groups.dropFirst(3).allSatisfy { !$0.isSameShot }, "Sichere Kopien stehen oben")
+    expect(found.photos.unseen == 0 && found.photos.examined > 200, "Alles angesehen")
+
+    // Videos, eigener Bereich
+    let films = found.videos, everything = try library.photos(meter: ScanMeter())
+    expect(films.examined == everything.count { $0.kind == .video } && films.unseen == 0, "Alle Videos angesehen: \(films.examined)")
+    expect(films.groups.allSatisfy { $0.photos.allSatisfy { $0.kind == .video } }, "Im Videobereich nur Videos")
+    expect(films.groups.first?.photos.map(\.id) == ["v0", "v1"] && films.groups.first?.copies == ["v1"], "Kopie eines Videos: die größere bleibt")
+    expect(films.groups.first { $0.id.hasPrefix("w") }.map { $0.photos.count == 2 && $0.copies.isEmpty } == true, "Ähnliche Videos: gezeigt, nie von selbst ausgewählt")
+    expect(!films.groups.contains { $0.photos.contains { $0.id == "t0" } }, "Ein gekürztes Video ist keine Kopie")
+    expect(films.groups.dropFirst().allSatisfy { !$0.isSameShot }, "Sonst gilt kein Video als Kopie")
+
+    let day = Date(timeIntervalSince1970: 1_700_000_000), close = SimilarPhotoScanner.Match(index: 1, bits: 1, distance: 0.03)
+    func photo(_ width: Int, after seconds: Double = 0, favorite: Bool = false, dated: Bool = true) -> LibraryPhoto {
+        LibraryPhoto(id: "p", kind: .photo, taken: dated ? day.addingTimeInterval(seconds) : nil, width: width, height: width * 3 / 4, isFavorite: favorite)
+    }
+    let best = photo(4000)
+    expect(PhotoCopyFinder.isSameShot(photo(2000), best, close), "Kleinere Fassung zur selben Zeit")
+    expect(PhotoCopyFinder.isSameShot(photo(2000, after: 0.4), best, close), "Gerundete Zeit bei kleinerer Fassung")
+    expect(!PhotoCopyFinder.isSameShot(photo(4000, after: 0.4), best, close), "Zwei Auslöser kurz nacheinander sind keine Kopie")
+    expect(!PhotoCopyFinder.isSameShot(photo(2000, after: 5), best, close), "Andere Zeit ist keine Kopie")
+    expect(!PhotoCopyFinder.isSameShot(photo(2000, dated: false), best, close), "Ohne Datum keine Kopie")
+    func film(_ width: Int, _ seconds: Double, after: Double = 0) -> LibraryPhoto { LibraryPhoto(id: "f", kind: .video, taken: day.addingTimeInterval(after), width: width, height: width * 9 / 16, seconds: seconds) }
+    expect(PhotoCopyFinder.isSameShot(film(1920, 60.05), film(3840, 60), close), "Kleiner gerechnetes Video")
+    expect(!PhotoCopyFinder.isSameShot(film(1920, 58), film(3840, 60), close), "Andere Länge ist keine Kopie")
+    expect(!PhotoCopyFinder.isSameShot(film(3840, 60, after: 0.4), film(3840, 60), close), "Zwei Videos kurz nacheinander")
+    expect(PhotoCopyFinder.isAlike(film(1920, 60.4), film(3840, 60), hash: 0xFFFF_0000) && !PhotoCopyFinder.isAlike(film(1920, 61), film(3840, 60), hash: 0xFFFF_0000), "Ähnlich nur bei etwa gleicher Länge")
+    expect(!PhotoCopyFinder.isAlike(film(1920, 60.4), film(3840, 60), hash: 0), "Schwarzer Anfang sagt nichts aus")
+    expect(PhotoCopyGroup(photos: [best, photo(2000, favorite: true)], isSameShot: true).copies.isEmpty, "Favoriten nie von selbst")
+    expect(!PhotoCopyFinder.isSameShot(photo(2000), best, .init(index: 1, bits: 9, distance: 0.3)), "Nur ähnlich ist keine Kopie")
+
+    let gone = try result { try await library.delete(["a1", "x000"]) }, left = try library.photos(meter: ScanMeter())
+    expect(gone == ["a1", "x000"] && !left.contains { gone.contains($0.id) }, "Gelöscht wird genau die Auswahl")
+    let refusing = SamplePhotoLibrary(answer: .no), before = try refusing.photos(meter: ScanMeter()).count
+    do { _ = try result { try await refusing.delete(["a1"]) }; expect(false, "Abgelehnt") } catch { expect(error is CancellationError, "Abgelehnte Rückfrage") }
+    expect(try refusing.photos(meter: ScanMeter()).count == before, "Abgelehnt: nichts gelöscht")
+}
+
+section("iCloud Drive: finden, filtern, sortieren") { box in
+    let drive = "Home/Library/Mobile Documents/com~apple~CloudDocs"
+    func cloudOnly(_ path: String, _ size: UInt64, days: Double) {
+        let url = box.file(path, Data())
+        let handle = try! FileHandle(forWritingTo: url)
+        try! handle.truncate(atOffset: size); try! handle.close()
+        try! FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
+    }
+    let cloud = CloudDrive(places: box.places, probe: SampleCloudProbe()), meter = ScanMeter()
+    expect(try cloud.scan(meter: meter).access == .off, "Ohne iCloud Drive: ausgeschaltet statt leer")
+
+    cloudOnly("\(drive)/Videos/Fest.mov", 3_000_000_000, days: 10)
+    cloudOnly("\(drive)/Archiv.zip", 900_000_000, days: 500)
+    cloudOnly("Home/Library/Mobile Documents/com~apple~Keynote/Documents/Vortrag.key", 50_000_000, days: 3)
+    cloudOnly("Home/Library/Mobile Documents/iCloud~com~example~spiel/Documents/stand.bin", 800_000_000, days: 3)
+    cloudOnly("\(drive)/Shared with me/Fremd.mov", 700_000_000, days: 3)
+    let local = box.file("\(drive)/Videos/Balkon.mov", bytes(2_000_000, seed: 3), ageInDays: 40)
+    let pending = box.file("\(drive)/not uploaded.pdf", bytes(1_500_000, seed: 4), ageInDays: 1)
+    let shared = box.file("\(drive)/Shared/Probe.wav", bytes(1_200_000, seed: 5), ageInDays: 90)
+    box.file("\(drive)/klein.txt", bytes(500, seed: 1))
+    box.file("\(drive)/.Trash/alt.mov", bytes(2_000_000, seed: 1))
+    box.file("\(drive)/Sammlung.photoslibrary/bild.jpg", bytes(2_000_000, seed: 1))
+    box.file("Home/Documents/nur-lokal.mov", bytes(2_000_000, seed: 1))
+
+    let listing = try cloud.scan(meter: meter), files = listing.files
+    func names(_ files: [CloudFile]) -> [String] { files.map { $0.url.lastPathComponent } }
+    expect(Set(names(files)) == ["Fest.mov", "Archiv.zip", "Vortrag.key", "Balkon.mov", "not uploaded.pdf", "Probe.wav"], "Genau die eigenen Dokumente: \(names(files))")
+    expect(listing.foreign == 1 && listing.small == 1 && listing.smallBytes == 500 && listing.skippedFolders == 1, "Nicht Gezeigtes wird gezählt: \(listing.foreign) \(listing.small) \(listing.skippedFolders)")
+    let party = files.first { $0.url.lastPathComponent == "Fest.mov" }!
+    expect(party.bytes == 3_000_000_000 && party.localBytes == 0 && !party.isLocal, "Größe in iCloud, nicht auf dem Mac")
+
+    let folders = Dictionary(uniqueKeysWithValues: files.map { ($0.url.lastPathComponent, $0.url.deletingLastPathComponent().shortPath(home: box.home)) })
+    expect(folders["Fest.mov"] == "iCloud Drive/Videos" && folders["Archiv.zip"] == "iCloud Drive" && folders["Vortrag.key"] == "Keynote", "Orte heißen wie im Finder: \(folders)")
+
+    // Alle Kombinationen gegen eine unabhängige Erwartung
+    var combinations = 0
+    for kind in [FileKind?.none] + FileKind.allCases.map(Optional.some) {
+        for place in CloudFileArrangement.Place.allCases {
+            let wanted = Set(files.filter { file in (kind == nil || FileKind.of(file.url.pathExtension) == kind) && (place == .any || (place == .mac ? file.localBytes > 0 : file.localBytes == 0)) }.map(\.url))
+            for order in CloudFileArrangement.Order.allCases {
+                combinations += 1
+                let shown = CloudFileArrangement(kind: kind, place: place, order: order).apply(to: files.shuffled()), pairs = zip(shown, shown.dropFirst())
+                expect(Set(shown.map(\.url)) == wanted && shown.count == wanted.count, "Filter \(String(describing: kind)) \(place)")
+                expect(pairs.allSatisfy { a, b in
+                    switch order {
+                    case .largest: a.bytes >= b.bytes
+                    case .newest: a.modified >= b.modified
+                    case .oldest: a.modified <= b.modified
+                    case .name: a.url.lastPathComponent.lowercased() <= b.url.lastPathComponent.lowercased()
+                    }
+                }, "Reihenfolge \(order)")
+            }
+        }
+    }
+    print("  \(combinations) Kombinationen aus Art, Ort und Reihenfolge")
+    let odd = CloudFileArrangement(kind: .photo, place: .mac).fitting(files)
+    expect(odd.kind == nil && odd.place == .mac, "Gibt es eine Art nicht mehr, zeigt die Ansicht wieder alles")
+
+    // „Schreibtisch & Dokumente“ nur, wenn sie abgeglichen werden, und nichts doppelt
+    struct Synced: CloudProbe {
+        func state(of url: URL, info: stat) -> CloudState { CloudState(isInCloud: true, isLocal: info.st_blocks > 0) }
+        func offload(_ url: URL) throws {}
+    }
+    try FileManager.default.createSymbolicLink(at: box.root.appending(path: "\(drive)/Documents"), withDestinationURL: box.home.appending(path: "Documents"))
+    let synced = try CloudDrive(places: box.places, probe: Synced()).scan(meter: meter).files
+    expect(names(synced).count { $0 == "nur-lokal.mov" } == 1 && Set(synced.map(\.url)).count == synced.count, "Abgeglichene Dokumente erscheinen genau einmal")
+
+    // Nur vom Mac entfernen
+    let policy = box.policy, balcony = files.first { $0.url.lastPathComponent == "Balkon.mov" }!, early = files.first { $0.url.lastPathComponent == "not uploaded.pdf" }!
+    expect(balcony.canOffload && !early.canOffload && !party.canOffload, "Nur Hochgeladenes darf den Mac verlassen")
+    let changed = files.first { $0.url.lastPathComponent == "Probe.wav" }!
+    try bytes(1_300_000, seed: 9).write(to: shared)
+    let report = cloud.offload([balcony, early, changed], policy: policy)
+    expect(report.done == [balcony.url] && report.bytes == balcony.localBytes && report.bytes > 0, "Frei wird, was wirklich belegt war: \(report.bytes)")
+    expect(report.failed.count == 2 && exists(pending) && FileStamp(url: pending)! == early.stamp && FileStamp(url: shared)!.size == 1_300_000, "Nicht Hochgeladenes und Geändertes bleibt unberührt")
+    let after = try cloud.scan(meter: meter).files.first { $0.url.lastPathComponent == "Balkon.mov" }!
+    expect(!after.isLocal && after.bytes == 2_000_000 && exists(local), "Bleibt in iCloud, liegt nur nicht mehr auf dem Mac")
+
+    // Überall löschen und zurückholen
+    func removal(_ file: CloudFile) -> RemovalItem { RemovalItem(url: file.url, title: Phrase(file.url.lastPathComponent), bytes: file.bytes, scope: .cloudFile, stamp: file.stamp, risk: .high, onDisk: file.localBytes) }
+    let removed = box.service.remove([removal(party)])
+    expect(removed.removed.count == 1 && removed.isFromCloud && removed.bytes == 3_000_000_000 && !exists(party.url), "Gelöscht, mit der Größe in iCloud")
+    let session = SessionReport.group(box.history.entries)[0]
+    expect(session.moved == 0 && session.fromCloud == 3_000_000_000, "Der Verlauf zählt iCloud nicht als Platz auf dem Mac")
+    try box.service.restore(box.history.entries[0])
+    expect(FileStamp(url: party.url)?.size == 3_000_000_000, "Zurückgeholt")
+}
+
+section("iCloud Drive: Sicherheitsregeln") { box in
+    let p = box.policy, base = "Home/Library/Mobile Documents"
+    for path in ["com~apple~CloudDocs/a.pdf", "com~apple~CloudDocs/Ordner/b.pdf", "com~apple~Pages/Documents/c.pages"] { try p.check(box.file("\(base)/\(path)"), scope: .cloudFile) }
+    try p.check(box.file("Home/Documents/d.pdf"), scope: .cloudFile)
+    for path in ["iCloud~com~example~spiel/Documents/stand.bin", "com~apple~Pages/intern.db", "com~apple~CloudDocs/.Trash/x.pdf", "com~apple~CloudDocs/a/.versteckt/x.pdf"] {
+        refuses(.protectedLocation, path) { try p.check(box.file("\(base)/\(path)"), scope: .cloudFile) }
+    }
+    refuses(.protectedLocation, "Ordner") { try p.check(box.root.appending(path: "\(base)/com~apple~CloudDocs/Ordner"), scope: .cloudFile) }
+    refuses(.protectedLocation, "iCloud Drive selbst") { try p.check(box.root.appending(path: "\(base)/com~apple~CloudDocs"), scope: .cloudFile) }
+    refuses(.insidePackage, "Mediathek") { try p.check(box.file("\(base)/com~apple~CloudDocs/Bilder.photoslibrary/x.jpg"), scope: .cloudFile) }
+    refuses(.protectedLocation, "Andere App-Daten") { try p.check(box.file("Home/Library/Preferences/x.plist"), scope: .cloudFile) }
+    refuses(.protectedLocation, "Der bisherige Weg bleibt gesperrt") { try p.check(box.file("\(base)/com~apple~CloudDocs/a.pdf"), scope: .personalFile) }
+    let link = box.root.appending(path: "\(base)/com~apple~CloudDocs/link.pdf")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: box.file("Home/Documents/e.pdf"))
+    refuses(.symlink, "Verweis") { try p.check(link, scope: .cloudFile) }
+}
+
 section("Netzwerktest") { box in
     func report(_ down: Double, _ up: Double) -> NetworkReport { NetworkReport(down: down * 1e6, up: up * 1e6) }
     expect([report(300, 90), report(60, 12), report(8, 2), report(3, 1), report(0.2, 0.1)].map(\.grade) == [.strong, .good, .fair, .weak, .weak], "Urteil")

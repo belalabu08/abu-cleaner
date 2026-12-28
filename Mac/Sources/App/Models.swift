@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 
 enum Screen: String, CaseIterable, Identifiable {
-    case overview, guide, storage, cleanup, duplicates, apps, care, history
+    case overview, guide, storage, cleanup, duplicates, cloud, apps, care, history
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .storage: L("Storage", "Speicher")
         case .cleanup: L("Clean up by hand", "Einzeln aufräumen")
         case .duplicates: L("Duplicates", "Doppeltes")
+        case .cloud: "iCloud"
         case .apps: L("Apps", "Programme")
         case .care: L("Maintenance", "Wartung")
         case .history: L("History", "Verlauf")
@@ -24,6 +25,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .storage: "internaldrive"
         case .cleanup: "checklist"
         case .duplicates: "square.on.square"
+        case .cloud: "icloud"
         case .apps: "square.grid.2x2"
         case .care: "wrench.adjustable"
         case .history: "clock.arrow.circlepath"
@@ -68,7 +70,7 @@ final class Scan<Value: Sendable> {
     var value: Value?
     private var task: Task<Void, Never>?
 
-    func start(_ work: @escaping @Sendable (ScanMeter) throws -> Value) {
+    func start(_ work: @escaping @Sendable (ScanMeter) async throws -> Value) {
         task?.cancel()
         let meter = ScanMeter()
         self.meter = meter
@@ -76,7 +78,7 @@ final class Scan<Value: Sendable> {
         value = nil
         task = Task {
             do {
-                let result = try await inBackground { try work(meter) }
+                let result = try await inBackground { try await work(meter) }
                 guard !Task.isCancelled else { return }
                 value = result
                 state = .done
@@ -104,6 +106,7 @@ struct RemovalPlan {
     var hint: Phrase?
     var risk: Risk { items.map(\.risk).max() ?? .low }
     var bytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
+    var isFromCloud: Bool { items.contains { $0.scope == .cloudFile } }
 }
 
 @Observable @MainActor
@@ -128,6 +131,8 @@ final class AppModel {
     let monitor: SystemMonitor
     let guide = GuidedRun()
     let memory = MemoryModel()
+    let cloud: CloudModel
+    let cloudFiles: CloudFilesModel
     let network: NetworkModel
 
     var screen: Screen = .overview
@@ -188,6 +193,8 @@ final class AppModel {
         policy = SafetyPolicy(places: places)
         monitor = SystemMonitor(places: places)
         network = NetworkModel(isDemo: places.isDemo)
+        cloud = CloudModel(library: places.isDemo ? SamplePhotoLibrary() : SystemPhotoLibrary())
+        cloudFiles = CloudFilesModel(drive: CloudDrive(places: places, probe: places.isDemo ? SampleCloudProbe() : SystemCloudProbe()), policy: policy)
         history = HistoryStore(places: places)
         spaceHistory = SpaceHistory(places: places)
         let trasher: any Trasher = places.isDemo ? FolderTrasher(folder: places.trash) : SystemTrasher()
@@ -544,7 +551,7 @@ final class AppModel {
         func isGone(_ url: URL) -> Bool { gone.contains(url.path) }
         cleanup.value?.removeAll { isGone($0.url) }
         cleanupSelection = cleanupSelection.filter { !isGone($0) }
-        let sizes = Dictionary(report.removed.map { (URL(filePath: $0.originalPath).path, $0.bytes) }, uniquingKeysWith: max)
+        let sizes = Dictionary(report.removed.map { (URL(filePath: $0.originalPath).path, $0.macBytes) }, uniquingKeysWith: max)
         storage.value?.remove(gone, bytes: sizes)
         homeMap?.remove(gone, bytes: sizes)
         fileSelection = fileSelection.filter { !isGone($0) }
@@ -563,6 +570,7 @@ final class AppModel {
             duplicates.value = result
         }
         duplicateSelection = duplicateSelection.filter { !isGone($0) }
+        cloudFiles.absorb(gone)
         leftovers.value?.removeAll { isGone($0.url) }
         leftoverSelection = leftoverSelection.filter { !isGone($0) }
         if apps.contains(where: { isGone($0.url) }) { loadApps() }
@@ -602,6 +610,7 @@ final class AppModel {
             storage.cancel(); storage.value = nil
             duplicates.cancel(); duplicates.value = nil
             photos.cancel(); photos.value = nil
+            cloudFiles.forget()
             loadTrash()
             if startup != nil { loadStartup() }
             if !apps.isEmpty { loadApps() }

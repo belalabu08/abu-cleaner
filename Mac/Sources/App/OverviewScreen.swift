@@ -242,7 +242,9 @@ extension SessionReport {
     var summary: String {
         let kept = entries.filter { $0.restoredAt == nil }
         let waiting = moved - freed
-        var parts = ["\(kept.count.counted(L("item", "Objekt"), L("items", "Objekte"))) · \(moved.asSize)"]
+        let count = kept.count.counted(L("item", "Objekt"), L("items", "Objekte"))
+        var parts = [moved > 0 || fromCloud == 0 ? "\(count) · \(moved.asSize)" : count]
+        if fromCloud > 0 { parts.append(L("\(fromCloud.asSize) from iCloud", "\(fromCloud.asSize) aus iCloud")) }
         if freed > 0 { parts.append(L("\(freed.asSize) free", "\(freed.asSize) frei")) }
         if waiting > 0 { parts.append(L("\(waiting.asSize) in the Trash", "\(waiting.asSize) im Papierkorb")) }
         if restored > 0 { parts.append(L("\(restored) restored", "\(restored) zurückgeholt")) }

@@ -23,11 +23,12 @@ Für Mac und für Windows. Kostenlos, ohne Werbung, ohne Konto.
 | **Bereinigen** | Findet Zwischenspeicher, alte Protokolle und abgebrochene Downloads. „Schnell“ oder „Gründlich“. |
 | **Speicher** | Zeigt, welche Ordner und Dateien am meisten Platz brauchen. |
 | **Doppeltes** | Findet gleiche Dateien und ähnliche Fotos. Ein Exemplar bleibt immer. |
+| **iCloud** (Mac) | Findet Foto- und Video-Kopien in deiner Fotos-Mediathek. Alle Fotos und Videos lassen sich filtern und sortieren, zum Beispiel nach Größe. Was du dort löschst, ist auf allen Geräten weg. Zeigt auch Dateien in iCloud Drive ab 1 MB: nur vom Mac entfernen oder überall löschen. |
 | **Programme** | Entfernt Programme und zeigt, was beim Start mitläuft. |
 | **Wartung** | Papierkorb leeren und kleine Handgriffe, wenn etwas hakt. |
 | **Symbol oben oder neben der Uhr** | RAM, Prozessor, freier Platz und der [Netzwerktest](#netzwerktest). |
 
-**Keine Sorge um deine Dateien:** Du siehst vor jedem Löschen eine Liste und bestätigst sie selbst. Aufgeräumtes landet im Papierkorb und lässt sich zurückholen. Endgültig weg ist etwas nur, wenn die App vorher deutlich darauf hinweist. Zwei Fälle solltest du kennen: den Papierkorb leeren und, unter Windows, ein Programm deinstallieren.
+**Keine Sorge um deine Dateien:** Du siehst vor jedem Löschen eine Liste und bestätigst sie selbst. Aufgeräumtes landet im Papierkorb und lässt sich zurückholen. Fotos aus dem Bereich „iCloud“ liegen 30 Tage in Fotos unter „Zuletzt gelöscht“; ist dein iCloud-Speicher übervoll, sind sie sofort weg. Dateien aus iCloud Drive liegen 30 Tage im Papierkorb. Endgültig weg ist etwas nur, wenn die App vorher deutlich darauf hinweist. Zwei Fälle solltest du kennen: den Papierkorb leeren und, unter Windows, ein Programm deinstallieren.
 
 Abu Cleaner ist **kein Virenschutz**.
 
@@ -190,7 +191,10 @@ Dann war schon aufgeräumt. Die App zeigt nur, was sie wirklich gemessen hat. Da
 <details>
 <summary><b>Wie bekomme ich eine neue Version?</b></summary>
 
-Hier neu laden und einfach darüber installieren. Von allein sucht die App nicht danach. Unter Windows Abu Cleaner vorher beenden.
+Hier neu laden und öffnen. Von allein sucht die App nicht danach.
+
+- **Mac:** Das Installationsprogramm ersetzt die alte Version. Läuft Abu Cleaner noch, bittet es dich, die App zu schließen. Weitere alte Kopien in deinen Programme-Ordnern werden mit gelöscht. Einstellungen und Verlauf bleiben. Eine neuere Version ersetzt es nie durch eine ältere.
+- **Windows:** Abu Cleaner erst beenden, dann über die alte Version installieren.
 </details>
 
 Etwas anderes klappt nicht? Unter [Issues](https://github.com/belalabu08/abu-cleaner/issues) kannst du es beschreiben. Dafür brauchst du ein kostenloses GitHub-Konto. Nenne dein System und seine Version, und achte darauf, dass auf Bildschirmfotos nichts Privates zu sehen ist.

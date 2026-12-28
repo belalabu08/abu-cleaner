@@ -45,6 +45,21 @@ source Scripts/sdk.sh; pick_sdk
 build/demo-photos "$home/Pictures/2025"
 cp -c "$home/Pictures/2025/Mountain lake.jpg" "$home/Pictures/Mountain lake.jpg"
 fill 9000000 "$home/Music/Rehearsal/Recording.wav"
+# iCloud Drive: Dateien ohne belegten Platz stehen für „nur in iCloud“
+drive="$lib/Mobile Documents/com~apple~CloudDocs"
+cloud() { mkdir -p "$(dirname "$2")"; dd if=/dev/null of="$2" bs=1 seek="$1" count=0 2>/dev/null; age "$3" "$2"; }   # Bytes, Ziel, Tage
+cloud 2840000000 "$drive/Videos/Summer party 2023.mov" 900
+cloud 1360000000 "$drive/Old computer archive.zip" 1500
+cloud 640000000 "$drive/Shared/Rehearsal recording.wav" 210
+cloud 212000000 "$lib/Mobile Documents/com~apple~Keynote/Documents/Slides final.key" 95
+cloud 48000000 "$drive/Work/House plans.pdf" 420
+cloud 310000000 "$drive/Shared with me/Class trip.mov" 60
+cloud 900000000 "$lib/Mobile Documents/iCloud~com~example~game/Documents/save.bin" 30
+fill 26000000 "$drive/Videos/Balcony.mov"; age 40 "$drive/Videos/Balcony.mov"
+fill 14000000 "$drive/Music/Demo song.wav"; age 300 "$drive/Music/Demo song.wav"
+fill 6000000 "$drive/Work/Budget not uploaded.numbers"
+fill 3200000 "$drive/Pictures/Garden.png"; age 610 "$drive/Pictures/Garden.png"
+fill 40000 "$drive/Notes.txt"; fill 25000 "$drive/Work/Offer.docx"
 
 fill 3400000 "$root/Temp/unpacked-83121/rest.bin"; age 20 "$root/Temp/unpacked-83121/rest.bin"; age 20 "$root/Temp/unpacked-83121"
 fill 22000000 "$home/.Trash/Old draft.key"

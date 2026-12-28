@@ -15,6 +15,8 @@ struct RemovalItem: Identifiable, Hashable, Sendable {
     var risk: Risk = .medium
     /// Nur zur Anzeige. Entscheidet nie darüber, was entfernt wird.
     var about: Explanation?
+    /// Nur bei iCloud-Dateien: was davon auf diesem Mac liegt.
+    var onDisk: Int64?
     var id: URL { url }
 }
 
@@ -61,7 +63,11 @@ struct HistoryEntry: Codable, Identifiable, Hashable, Sendable {
     /// Alle Aktionen zwischen Start und Ende der App bilden eine Sitzung.
     var session: UUID?
     var emptiedAt: Date?
+    /// Nur bei iCloud-Dateien: was davon auf diesem Mac lag. `bytes` ist dann die Größe in iCloud.
+    var onDisk: Int64?
 
+    /// Platz auf diesem Mac.
+    var macBytes: Int64 { onDisk ?? bytes }
     var canRestore: Bool { restoredAt == nil && emptiedAt == nil }
     /// Auf der Festplatte steht immer die deutsche Fassung, damit ältere und neuere Versionen dieselbe Datei lesen.
     var name: Phrase { CleanupItem.phrase(from: title) }
@@ -72,9 +78,11 @@ struct SessionReport: Identifiable, Sendable {
     let id: String
     let date: Date
     let entries: [HistoryEntry]
-    var moved: Int64 { entries.filter { $0.restoredAt == nil }.reduce(0) { $0 + $1.bytes } }
+    var moved: Int64 { entries.filter { $0.restoredAt == nil }.reduce(0) { $0 + $1.macBytes } }
+    /// Aus iCloud gelöscht, unabhängig vom Platz auf diesem Mac.
+    var fromCloud: Int64 { entries.filter { $0.restoredAt == nil && $0.onDisk != nil }.reduce(0) { $0 + $1.bytes } }
     var restored: Int { entries.count { $0.restoredAt != nil } }
-    var freed: Int64 { entries.filter { $0.emptiedAt != nil }.reduce(0) { $0 + $1.bytes } }
+    var freed: Int64 { entries.filter { $0.emptiedAt != nil }.reduce(0) { $0 + $1.macBytes } }
 
     static func group(_ entries: [HistoryEntry]) -> [SessionReport] {
         var order: [String] = [], groups: [String: [HistoryEntry]] = [:]
@@ -157,6 +165,7 @@ struct RemovalReport: Sendable {
     /// Nach einem Abbruch nicht mehr angefasst.
     var untouched = 0
     var bytes: Int64 { removed.reduce(0) { $0 + $1.bytes } }
+    var isFromCloud: Bool { removed.contains { $0.onDisk != nil } }
 }
 
 enum RestoreProblem: LocalizedError {
@@ -228,7 +237,7 @@ struct RemovalService: Sendable {
 
     func record(_ item: RemovalItem, at destination: URL, in report: inout RemovalReport) {
         let entry = HistoryEntry(date: Date(), title: item.title.german, originalPath: item.url.path,
-                                 trashPath: destination.path, bytes: item.bytes, stamp: item.stamp, session: session)
+                                 trashPath: destination.path, bytes: item.bytes, stamp: item.stamp, session: session, onDisk: item.onDisk)
         report.removed.append(entry)
         do { try history.add(entry) } catch { report.historyProblem = true }
     }

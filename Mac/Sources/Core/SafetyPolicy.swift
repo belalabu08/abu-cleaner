@@ -6,6 +6,7 @@ enum RemovalScope: String, Codable, Sendable {
     case personalFile   // Von der Person einzeln ausgewählte Datei
     case app            // Ein Programm
     case leftover       // Zugehörige Datei eines Programms
+    case cloudFile      // Einzeln ausgewählte Datei in iCloud Drive
 }
 
 enum Refusal: Error, Equatable {
@@ -19,6 +20,7 @@ enum Refusal: Error, Equatable {
     case ownApp
     case twinMissing
     case companionMissing
+    case notUploaded
 
     var reason: Phrase {
         switch self {
@@ -32,6 +34,7 @@ enum Refusal: Error, Equatable {
         case .ownApp: P("Abu Cleaner can’t remove itself.", "Abu Cleaner kann sich nicht selbst entfernen.")
         case .twinMissing: P("The copy that should stay is no longer identical. To be safe, nothing was removed.", "Die Kopie, die bleiben soll, ist nicht mehr identisch. Zur Sicherheit wurde nichts entfernt.")
         case .companionMissing: P("The photo that should stay is gone. To be safe, nothing was removed.", "Das Foto, das bleiben soll, ist nicht mehr da. Zur Sicherheit wurde nichts entfernt.")
+        case .notUploaded: P("Isn’t fully in iCloud yet, so it stays on this Mac.", "Liegt noch nicht vollständig in iCloud und bleibt deshalb auf dem Mac.")
         }
     }
 }
@@ -78,6 +81,7 @@ struct SafetyPolicy: Sendable {
         case .personalFile: try checkPersonal(real, home: home, isDirectory: info.isDirectory)
         case .app: try checkApp(real)
         case .leftover: try checkLeftover(real, home: home)
+        case .cloudFile: try checkCloud(real, home: home, isDirectory: info.isDirectory)
         }
     }
 
@@ -108,6 +112,20 @@ struct SafetyPolicy: Sendable {
     private func checkPersonal(_ path: String, home: String, isDirectory: Bool) throws {
         guard !isDirectory else { throw Refusal.protectedLocation }
         try checkPersonalArea(path, home: home)
+        if Self.enclosingPackage(of: path) != nil { throw Refusal.insidePackage }
+    }
+
+    /// Dokumente in iCloud Drive. Daten anderer Programme in iCloud sind gesperrt.
+    private func checkCloud(_ path: String, home: String, isDirectory: Bool) throws {
+        guard let relative = Self.relative(path, to: CloudDrive.containers(URL(filePath: home)).path) else {
+            return try checkPersonal(path, home: home, isDirectory: isDirectory) // „Schreibtisch & Dokumente“
+        }
+        guard !isDirectory else { throw Refusal.protectedLocation }
+        let parts = relative.split(separator: "/").map(String.init), inside: ArraySlice<String>
+        if parts[0] == "com~apple~CloudDocs" { inside = parts.dropFirst() }
+        else if CloudDrive.documentContainers[parts[0]] != nil, parts.count > 1, parts[1] == "Documents" { inside = parts.dropFirst(2) }
+        else { throw Refusal.protectedLocation }
+        if inside.isEmpty || inside.contains(where: { $0.hasPrefix(".") }) { throw Refusal.protectedLocation }
         if Self.enclosingPackage(of: path) != nil { throw Refusal.insidePackage }
     }
 

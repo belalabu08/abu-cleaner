@@ -14,6 +14,15 @@ enum FileKind: String, CaseIterable, Identifiable, Sendable {
         case .other: L("Other", "Anderes")
         }
     }
+    /// Für enge Stellen.
+    var shortTitle: String {
+        switch self {
+        case .video, .document, .other: title
+        case .photo: L("Images", "Bilder")
+        case .music: L("Audio", "Ton")
+        case .archive: L("Archives", "Archive")
+        }
+    }
     var symbol: String {
         switch self {
         case .video: "film"

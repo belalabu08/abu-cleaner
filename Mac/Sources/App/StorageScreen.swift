@@ -101,10 +101,12 @@ struct FileButtons: View {
     @Environment(AppModel.self) private var model
     let url: URL
     let title: String
+    /// Aus, wenn die Vorschau die Datei erst herunterladen müsste.
+    var canPreview = true
     var body: some View {
         HStack(spacing: 8) {
-            Button { model.preview = url } label: { Image(systemName: "eye") }
-                .help(L("Preview", "Vorschau")).accessibilityLabel(L("Preview \(title)", "Vorschau von \(title)"))
+            if canPreview { Button { model.preview = url } label: { Image(systemName: "eye") }
+                .help(L("Preview", "Vorschau")).accessibilityLabel(L("Preview \(title)", "Vorschau von \(title)")) }
             Button { model.reveal(url) } label: { Image(systemName: "folder") }
                 .help(L("Show in Finder", "Im Finder zeigen")).accessibilityLabel(L("Show \(title) in Finder", "\(title) im Finder zeigen"))
         }

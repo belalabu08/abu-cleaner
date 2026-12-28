@@ -3,4 +3,6 @@
 <plist version="1.0"><dict>
 	<!-- Darf den Finder bitten, etwas zu verschieben. macOS fragt die Person vorher einmal. -->
 	<key>com.apple.security.automation.apple-events</key><true/>
+	<!-- Darf nach Zugriff auf die Fotos-Mediathek fragen. Erlauben muss es die Person. -->
+	<key>com.apple.security.personal-information.photos-library</key><true/>
 </dict></plist>

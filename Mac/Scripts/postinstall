@@ -1,0 +1,29 @@
+#!/bin/sh
+# Läuft nach der Installation. Die Fassung in „Programme“ hat der Installer da schon ersetzt.
+# Hier verschwinden nur weitere, gleich alte oder ältere Kopien von Abu Cleaner in den beiden Programme-Ordnern.
+# Erkannt werden sie an Kennung und Signatur, nie am Namen. Einstellungen und Verlauf bleiben unberührt.
+id="app.abucleaner.mac"; leaf="@LEAF@"
+volume="${3%/}"; new="$volume/Applications/Abu Cleaner.app"
+value() { /usr/bin/plutil -extract "$2" raw "$1/Contents/Info.plist" 2>/dev/null; }
+latest=$(value "$new" CFBundleVersion)
+case "$latest" in ""|*[!0-9]*) exit 0 ;; esac
+
+# Im Benutzerordner mit den Rechten des angemeldeten Kontos, nicht als root.
+user=$(/usr/bin/stat -f %Su /dev/console)
+discard() { if [ "$(/usr/bin/id -u)" = 0 ] && [ -n "$2" ]; then /usr/bin/sudo -u "$2" /bin/rm -rf -- "$1"; else /bin/rm -rf -- "$1"; fi; }
+clean() { # Ordner, Konto
+  [ -d "$1" ] && [ ! -L "$1" ] || return 0
+  for app in "$1"/*.app; do
+    [ -d "$app" ] && [ ! -L "$app" ] && [ "$app" != "$new" ] || continue
+    [ "$(value "$app" CFBundleIdentifier)" = "$id" ] || continue
+    build=$(value "$app" CFBundleVersion)
+    case "$build" in ""|*[!0-9]*) continue ;; esac
+    [ "$build" -le "$latest" ] || continue
+    /usr/bin/codesign --verify -R="identifier \"$id\" and certificate leaf = H\"$leaf\"" "$app" 2>/dev/null || continue
+    discard "$app" "$2" && echo "Ältere Fassung entfernt: $app"
+  done
+}
+clean "$volume/Applications" ""
+for folder in "$volume/Applications"/*/; do case "$folder" in *.app/) ;; *) clean "${folder%/}" "" ;; esac; done
+case "$user" in ""|root|loginwindow) ;; *) clean "$volume/Users/$user/Applications" "$user" ;; esac
+exit 0
